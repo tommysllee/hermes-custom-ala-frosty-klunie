@@ -293,6 +293,140 @@ Verificación obligatoria antes de decir que está listo (con números, no con
 Anota la skill en el índice de skills del servidor y dime en una línea dónde quedó
 y cómo se llama.
 
+## 7.b SKILLS DE WHATSAPP QUE YA FUNCIONAN — hay que traerlas, no reinventarlas
+
+Estas skills ya están probadas en el perfil `asisten-konsultan`. No las escribas de
+cero ni improvises otro método: **cópialas tal cual** y después verifica que
+funcionan en este servidor. Si el perfil todavía no está restaurado, créalas
+siguiendo exactamente el método probado que se describe abajo.
+
+```
+whatsapp-followup-system        SOP de seguimiento de leads (if-then) + CRM en Sheets
+  └ wuku-kirim-status-igfb-wa   publicar Status de WhatsApp, Story de IG y Story de FB
+whatsapp-automation             reglas de automatización sobre Evolution API v2
+auto-whatsapp-client            secuencia autónoma de follow-up
+konsultan/deteksi-status-lead   clasificar lead nuevo vs antiguo antes de responder
+konsultan/urutan-kanal-wa-dulu  WhatsApp siempre primero, antes de FB/IG
+konsultan/status-sore-rolling   elegir formato y tema del status diario
+publishing/status-wa-1526-kontak  publicar status: URL pública + lista de JID
+publishing/status-story-konsultan formato de story de Tommy
+```
+
+Después de copiarlas, comprueba de verdad, una por una, que el comando o endpoint
+que indican responde en este servidor. No me digas "ya están instaladas" sin
+haberlas ejecutado al menos una vez.
+
+### 7.b.1 Método PROBADO para publicar un Status (Story) de WhatsApp
+
+Este es el único camino que ha funcionado; los demás fallaron durante meses. Se
+reproduce así:
+
+```
+1. Pon el archivo en el worker separado de medios:
+   /home/<usuario>/status_media/public/status/<nombre-archivo>
+2. Publica el worker:
+   cd /home/<usuario>/status_media && npx wrangler deploy
+   -> queda en https://<worker>/status/<nombre-archivo>
+3. Verifica la URL ANTES de enviar:
+   curl -sI <URL> | grep -i content-type
+   debe decir image/webp o video/mp4. Si no, no envíes.
+4. Envía por Evolution API:
+   POST http://localhost:8080/message/sendStatus/<instancia>
+   header: apikey  (docker exec evolution_api printenv AUTHENTICATION_API_KEY)
+   body:
+   {
+     "type": "image",            // o "video"
+     "content": "<URL pública>", // NO una ruta del contenedor, NO base64
+     "statusJidList": ["628xxxx@s.whatsapp.net", ...]
+   }
+5. La lista de destinatarios se guarda en un archivo de estado del perfil
+   (status_penerima_tetap.json), no se escribe a mano cada vez.
+```
+
+Cuatro trampas que hay que evitar (cada una ya costó tiempo):
+
+```
+content = ruta dentro del contenedor      -> queda PENDING para siempre, nunca sale
+statusJidList = solo mi propio número     -> HTTP 201 pero NO se distribuye a nadie
+"*@s.whatsapp.net"                        -> HTTP 400: no es comodín, debe ser lista
+allContacts: true                         -> Evolution corta de a 10 números y lanza
+                                             cientos de peticiones en paralelo; se cuelga
+```
+
+Cómo se lee el resultado (importante, no confundir):
+
+```
+HTTP 201 + destino status@broadcast + DB 'PENDING'  -> NO es prueba de nada
+Prueba real = el status se ve en el teléfono y aparece "N vistas" en Mi estado.
+```
+
+Límites prácticos que debes respetar al automatizar:
+
+```
+Video de status: máximo ±30 segundos por corte (los de 61–93 s se cortan)
+Destinatarios: filtrar (chatearon en 90 días y tienen pushName), máx. 150 por envío
+Frecuencia: una publicación por día
+```
+
+## 7.c SET EXACTO QUE HAY QUE DESCARGAR (versiones verificadas)
+
+No instales "la última versión" a ciegas: en este stack una diferencia de versión
+rompe la recepción de mensajes. Instala exactamente esto, que es lo que está
+funcionando hoy (verificado el 30 Nov 2026):
+
+```
+Evolution API    imaxe base  evoapicloud/evolution-api:v2.3.7
+                 imagen usada evolution-api:2.3.7-statusfix  (build propio con parche)
+Baileys          7.0.0-rc.9   (@whiskeysockets/baileys)
+Node dentro de la imagen   v24.11.1
+PostgreSQL       15         (contenedor evolution_postgres)
+Redis            latest     (contenedor evolution_redis)
+Frontend         evoapicloud/evolution-manager:latest
+Canal alterno    asternic/wuzapi:latest + postgres:16 (existe, pero el camino
+                 probado es Evolution)
+```
+
+Comandos de descarga y build:
+
+```bash
+# 1) imagen base exacta
+docker pull evoapicloud/evolution-api:v2.3.7
+
+# 2) parche de estado (status) que hace que la instancia siga RECIBIENDO mensajes
+#    Los archivos vienen del respaldo, en: ~/evolution_patch
+#    (BACA-INI.md, Dockerfile.patch, patch-status.cjs, patch-sendstatus.cjs)
+cd ~/evolution_patch
+docker build -f Dockerfile.patch -t evolution-api:2.3.7-statusfix .
+
+# 3) apuntar el compose a esa imagen (no a la oficial)
+#    en ~/evolution/docker-compose.yml:  image: evolution-api:2.3.7-statusfix
+cd ~/evolution && docker compose up -d
+
+# 4) solo si vas a usar el script directo con Baileys (sin Evolution):
+npm i @whiskeysockets/baileys@7.0.0-rc.9
+```
+
+Verificación obligatoria después de instalar (con números, no con "debería"):
+
+```bash
+docker exec evolution_api node -v                      # v24.11.1
+docker exec evolution_api sh -c 'grep -m1 baileys package.json'   # 7.0.0-rc.9
+docker logs evolution_api 2>&1 | grep 'class.*"status"' | wc -l  # debe ser 0
+# mensajes entrantes hoy (debe aumentar cuando alguien escribe):
+docker exec -i evolution_postgres psql -U evolution -d evolution_db -A -t -c \
+  "SELECT count(*) FROM evolution_api.\"Message\"
+   WHERE (\"key\"->>'fromMe')='false'
+     AND to_timestamp(\"messageTimestamp\") AT TIME ZONE 'Asia/Jakarta' >= current_date;"
+```
+
+Por qué el parche es obligatorio: desde fines de septiembre de 2026 WhatsApp manda
+un stanza `<status>` que Baileys 7.0.0-rc.9 no confirma; a los ~50 minutos el
+servidor corta el stream y la instancia se reconecta **dejando de recibir mensajes
+para siempre**, aunque `connectionStatus` siga en `open`. Los envíos siguen
+funcionando, por eso el fallo pasa desapercibido. El parche solo agrega el listener;
+no toca la sesión de WhatsApp. Si algún día subes a 2.4.0 final, el parche ya no es
+necesario y hay que quitar el Dockerfile para que no se acumule.
+
 # 8. CERRAR EN INDONESIO Y LANJUTKAN
 
 Sampai di sini, kembali ke bahasa Indonesia untuk percakapan kita.
