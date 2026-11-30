@@ -375,7 +375,7 @@ rompe la recepción de mensajes. Instala exactamente esto, que es lo que está
 funcionando hoy (verificado el 30 Nov 2026):
 
 ```
-Evolution API    imaxe base  evoapicloud/evolution-api:v2.3.7
+Evolution API    imagen base  evoapicloud/evolution-api:v2.3.7
                  imagen usada evolution-api:2.3.7-statusfix  (build propio con parche)
 Baileys          7.0.0-rc.9   (@whiskeysockets/baileys)
 Node dentro de la imagen   v24.11.1
