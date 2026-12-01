@@ -308,7 +308,7 @@ auto-whatsapp-client            secuencia autónoma de follow-up
 konsultan/deteksi-status-lead   clasificar lead nuevo vs antiguo antes de responder
 konsultan/urutan-kanal-wa-dulu  WhatsApp siempre primero, antes de FB/IG
 konsultan/status-sore-rolling   elegir formato y tema del status diario
-publishing/status-wa-1526-kontak  publicar status: URL pública + lista de JID
+publishing/status-wa-kirim-massal publicar status: URL pública + lista de JID completa
 publishing/status-story-konsultan formato de story de Tommy
 ```
 
@@ -343,6 +343,35 @@ reproduce así:
    (status_penerima_tetap.json), no se escribe a mano cada vez.
 ```
 
+### 7.b.2 TODOS LOS CONTACTOS, UNO POR UNO, SIN LÍMITE Y SIN LOTES
+
+Requisito del dueño de la cuenta (manda): un status se envía **una sola vez, a
+todos los destinatarios juntos**. Nada de partir en lotes de 10 o de 150.
+
+```
+1. Descarga TODOS los contactos de Google (con paginación) -> números 62…
+2. Normaliza y deduplica (0… y +62… -> 62…), un número por línea.
+3. Convierte cada número a JID y escríbelo EXPLÍCITAMENTE en la lista:
+     628123456789@s.whatsapp.net
+   uno por uno, hasta miles en la misma lista. No hay tope por envío.
+4. Un solo POST /message/sendStatus/<instancia> con esa lista completa.
+```
+
+Medido en esta cuenta (no es estimación):
+
+```
+1.500+ números en UN solo request   -> HTTP 201 en 3 min 1 s
+11 lotes de 150 con pausa de 10 s   -> 4 min 33 s (más lento, 11 entradas en el feed)
+```
+
+Por eso el lote **no** se usa por defecto: cada envío crea una entrada nueva en el
+status de cada destinatario, y el mismo contenido repetido se lee como spam. Solo si
+el envío único falla se parte, y en ese caso es obligatorio deduplicar (anotar quién
+ya recibió y sacarlo del siguiente lote).
+
+El tope de 150 no existe: era una precaución mía, no un límite de WhatsApp. Lo que sí
+se respeta es **un status = un envío**.
+
 Cuatro trampas que hay que evitar (cada una ya costó tiempo):
 
 ```
@@ -350,7 +379,8 @@ content = ruta dentro del contenedor      -> queda PENDING para siempre, nunca s
 statusJidList = solo mi propio número     -> HTTP 201 pero NO se distribuye a nadie
 "*@s.whatsapp.net"                        -> HTTP 400: no es comodín, debe ser lista
 allContacts: true                         -> Evolution corta de a 10 números y lanza
-                                             cientos de peticiones en paralelo; se cuelga
+                                             cientos de peticiones en paralelo; se cuelga.
+                                             Por eso la lista se escribe completa a mano.
 ```
 
 Cómo se lee el resultado (importante, no confundir):
@@ -364,8 +394,8 @@ Límites prácticos que debes respetar al automatizar:
 
 ```
 Video de status: máximo ±30 segundos por corte (los de 61–93 s se cortan)
-Destinatarios: filtrar (chatearon en 90 días y tienen pushName), máx. 150 por envío
-Frecuencia: una publicación por día
+Destinatarios: todos los contactos, en una sola lista, sin tope (miles está bien)
+Frecuencia: una publicación por día; un status = un solo envío
 ```
 
 ## 7.c SET EXACTO QUE HAY QUE DESCARGAR (versiones verificadas)
