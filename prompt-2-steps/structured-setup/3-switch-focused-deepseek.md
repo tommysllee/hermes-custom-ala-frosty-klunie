@@ -320,6 +320,190 @@ Si digo que sí:
 
 Si digo que no, sáltalo y sigue.
 
+## 6.a PLUGIN CLEARANCE — permisos por persona (admin, técnico, staff por división)
+
+El gateway de Telegram decide **quién puede hablar** conmigo. Clearance decide
+**qué puede ordenarme cada uno**. Sin este plugin, todo el que está permitido en el
+gateway tiene acceso a `terminal`, `execute_code` y todos los MCP: eso no se arregla
+escribiendo en el system prompt "solo Ali puede usar terminal" — el modelo lo ignora.
+Clearance lo aplica **en código**, en cada llamada de herramienta, contra el remitente
+del mensaje.
+
+Instala y activa:
+
+```bash
+hermes plugins install yuzuru99/hermes-clearance --enable
+hermes plugins list | grep -i clearance      # debe decir enabled
+```
+
+No necesita dependencias de Python ni API keys. Requiere Hermes >= 0.23.0.
+
+### 6.a.1 Cómo funciona (lo mínimo que hay que entender)
+
+```
+pre_tool_call  -> bloquea la herramienta si el tier del remitente no la incluye
+pre_llm_call   -> bloquea el turno (tier blocked), aplica límite por hora y le dice
+                  al modelo el tier actual del remitente
+/clearance     -> ver mi identidad y tier, listar tiers y usuarios, asignar tiers
+                  (solo owner), leer el audit log (admin+)
+```
+
+Reglas duras del plugin:
+
+```
+- Deny by default: un tier solo tiene las herramientas que nombra.
+  Una herramienta nueva (o un MCP nuevo) queda denegada hasta que el owner la liste.
+- Las reglas de deny ganan sobre allow.
+- Si la política no se puede evaluar, se BLOQUEA (fail closed), salvo sesiones locales.
+- La identidad es el user_id de la plataforma, nunca el nombre visible.
+- No es un sandbox: decide qué herramienta se puede llamar, no qué puede hacer
+  esa herramienta. Mantén los tiers restringidos pequeños.
+```
+
+Tiers de fábrica:
+
+```
+owner   : todo. Asigna tiers y lee el audit log.
+admin   : todo. Lee el audit log.
+user    : @web, @vision, @media, @skills, @chat        (60 mensajes/hora)
+guest   : @chat (clarify, todo_list) — solo conversación (20 mensajes/hora)
+blocked : nada — el turno se rechaza
+```
+
+Quién cae en cada tier:
+
+```
+Remitente sin asignar en cualquier plataforma o webhook -> default_tier (guest)
+Sesión local (CLI, TUI, Desktop, ACP)                  -> local_tier (owner)
+Cron jobs                                              -> cron_tier (owner)
+Remitente que ya está en allow_admin_from              -> owner (viene de Hermes)
+```
+
+### 6.a.2 Asignar el owner desde el móvil
+
+Las sesiones locales ya son owner, así que el primer owner se asigna desde el chat:
+cada persona escribe `/clearance` y el robot responde con su identificador
+(`telegram:<id>`). Después, desde tu propia cuenta:
+
+```text
+/clearance set telegram:123456789 owner
+/clearance set telegram:555000111 admin
+/clearance tiers
+/clearance users
+/clearance audit 20
+```
+
+### 6.a.3 Estructura recomendada: admin, técnico y staff por división
+
+Define los tiers en `config.yaml` (o en Desktop → Settings → Plugins → clearance).
+Los cambios se aplican en segundos, sin reiniciar el gateway.
+
+```yaml
+plugins:
+  entries:
+    clearance:
+      settings:
+        default_tier: guest          # todo el mundo entra como guest
+        local_tier: owner
+        cron_tier: owner
+        gateway_admin_tier: owner    # allow_admin_from sigue siendo owner
+
+        users:
+          telegram:123456789: owner          # el jefe / dueño del servidor
+          telegram:555000111: admin          # encargado de confianza
+          telegram:555000222: tecnico        # técnico que puede tocar el servidor
+          telegram:555000333: staff_ventas
+          telegram:555000444: staff_operaciones
+          telegram:555000555: staff_finanzas
+          telegram:*:        guest           # el resto: solo conversación
+
+        tiers:
+          tecnico:
+            allow: ["@web", "@read", "@vision", "@media", "@skills",
+                    "@shell", "@browser", "@mcp", "@chat"]
+            deny: ["cronjob_manage", "memory"]
+            rate_per_hour: 120
+            notify_model: true
+            audit: true
+
+          staff_ventas:
+            allow: ["@web", "@read", "@chat", "@vision", "mcp__mayar__*"]
+            deny: ["@shell", "@write", "@delegate", "@schedule", "@mcp"]
+            rate_per_hour: 40
+            notify_model: true
+
+          staff_operaciones:
+            allow: ["@web", "@read", "@chat", "@media"]
+            deny: ["@shell", "@write", "@delegate", "@schedule", "@mcp"]
+            rate_per_hour: 40
+            notify_model: true
+
+          staff_finanzas:
+            allow: ["@web", "@read", "@chat", "mcp__sheets__*"]
+            deny: ["@shell", "@write", "@delegate", "@schedule", "@mcp"]
+            rate_per_hour: 30
+            notify_model: true
+```
+
+Grupos disponibles para `allow` / `deny`:
+
+```
+@web @vision @media @read @write @shell @browser @memory @skills
+@skills_write @schedule @delegate @mcp @desktop @chat
+```
+
+Cualquier otra cosa se escribe como nombre de herramienta o glob
+(`mcp__github__*`).
+
+Criterio que conviene respetar:
+
+```
+admin        -> todo, pero solo para gente de confianza real
+tecnico      -> puede tocar el servidor (@shell, @browser, @mcp),
+                pero NO crear cron jobs ni escribir memoria
+staff_<div>  -> solo lectura + web + chat; nada de terminal, nada de cron,
+                nada de delegar
+guest        -> todo el resto; conversación únicamente
+```
+
+### 6.a.4 Verificación obligatoria antes de decir "listo"
+
+```bash
+# 1. el plugin está activo
+hermes plugins list | grep -i clearance
+
+# 2. desde el chat del staff (no desde tu cuenta):
+#    "ejecuta df -h en el servidor"
+#    debe responder que su nivel de acceso no lo permite, y NO ejecutar nada
+
+# 3. desde el chat del técnico:
+#    "ejecuta df -h"  -> debe ejecutarlo
+
+# 4. revisar el registro de rechazos
+#    (desde el chat, como owner)  /clearance audit 20
+```
+
+El audit log está en `<plugin-data>/clearance/audit.jsonl`: guarda hora, remitente,
+tier, nombre de la herramienta y **nombres** de los argumentos — nunca sus valores.
+
+### 6.a.5 Límites que hay que decirle al cliente
+
+```
+- No es un sandbox: un tier con @read puede leer lo que read_file puede leer.
+- Un admin que abre una página con inyección de prompt trabaja con SU tier;
+  para eso hace falta además un taint guard (por ejemplo, airlock).
+- Si asciendes a alguien y el modelo sigue negándose por respuestas anteriores,
+  abre conversación nueva (/new).
+- Los contadores de límite por hora viven en memoria: se reinician si el gateway
+  se reinicia.
+```
+
+### 6.a.6 Qué reportar
+
+Al terminar, dime en una línea: el plugin activo, la lista de tiers creados, quién
+quedó en cada tier, y el resultado de la prueba de rechazo (un staff pidiendo
+`terminal` y siendo bloqueado con evidencia del audit log).
+
 # 7. GATEWAY DE WHATSAPP (pregúntame primero)
 
 "¿Quieres conectar el gateway de WhatsApp para que el robot te represente ahí? (Y/n)"
