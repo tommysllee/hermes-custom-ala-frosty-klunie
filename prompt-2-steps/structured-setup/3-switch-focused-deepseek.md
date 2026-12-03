@@ -166,16 +166,110 @@ Dame en una línea: la hora del cron, el comando de restore, y el resultado de l
 prueba (comprobaciones / pasadas / fallidas / duración). Debajo, si algo quedó
 pendiente, dilo sin adornos.
 
-# 3. REMOTE VIEW (con resolución alta y vertical)
+# 3. REMOTE VIEW — método OBLIGATORIO (sin Tailscale, sin dominio, URL fija)
 
-Prepárame el Remote View y ábrelo tú mismo en el navegador, para que yo solo tenga que entrar y escribir mi contraseña.
+Cuando yo diga "dame el remote view" / "quiero entrar a mi cuenta", tú enciendes el
+remote view y me das **un enlace que se abre en cualquier navegador**. Requisitos
+duros, todo verificado el 3 Des 2026:
 
-Regla de pantalla, importante:
-- Usa una resolución **alta y en formato vertical (más alto que ancho)**, del tipo 1080×1920 o similar.
-- Motivo: en pantallas anchas y bajas, las páginas quedan cortadas y hay que hacer scroll para ver los botones importantes. Con formato vertical largo se ve todo de arriba a abajo sin que nada quede tapado.
-- Comprueba que la ventana del navegador esté maximizada dentro de esa resolución, no flotando en una esquina.
+```
+1. Yo NO instalo Tailscale en el móvil. No hay app, no hay "nyalakan dulu".
+2. NO se necesita dominio propio (nada que comprar).
+3. NO puede aparecer la advertencia "not private" / ERR_CERT_AUTHORITY_INVALID.
+4. El enlace NO cambia cada vez que el remote view se enciende.
+5. Debo llegar a ver la pantalla de verdad (no quedarme en el botón Connect).
+```
 
-Además, en esta misma sesión remota, deja listas dos capacidades nuevas y verifícalas de verdad (no me digas "debería funcionar"):
+## 3.0 Arquitectura que hay que usar (no inventes otra)
+
+```
+móvil / laptop  →  https://<hostname-servidor>.pages.dev/<GERBANG>/vnc.html
+                   (certificado Google Trust Services: aceptado por móviles viejos)
+                →  Cloudflare Pages Function
+                →  Worker rv-proxy  (guarda la URL de origen en KV)
+                →  cloudflared quick tunnel (URL aleatoria, invisible para el usuario)
+                →  websockify :6080 → x11vnc :5909 → Xvfb :9 → navegador headless
+```
+
+Por qué así, y no más simple:
+
+```
+pages.dev  -> certificado GTS (rantai lama). workers.dev usa Let's Encrypt nuevo
+              y muchos móviles lo rechazan con ERR_CERT_AUTHORITY_INVALID.
+KV         -> guarda la URL del túnel vigente, así el enlace compartido NO cambia.
+túnel      -> gratis y sin cuenta, pero su URL cambia en cada arranque; por eso
+              el usuario nunca ve esa URL, solo ve la de pages.dev.
+```
+
+## 3.1 Al encender
+
+```bash
+~/.hermes/remote-view/rv-cloud.sh start camoufox https://www.google.com
+~/.hermes/remote-view/rv-cloud.sh url      # enlace fijo que le doy al usuario
+```
+
+La skill completa (con el código del Worker y de la Pages Function) está en
+`remote-view-cloudflare`; si no existe todavía, créala siguiendo ese documento antes
+de improvisar. Reglas de ejecución:
+
+- El stack (Xvfb + x11vnc + navegador) **debe** lanzarse con `setsid --fork`.
+  Sin eso, el proceso muere cuando termina la sesión de terminal y el noVNC se
+  queda colgado en "Connecting" (ya pasó el 3 Des 2026).
+- Espera a que `ss -ltn | grep 5909` responda antes de decir que está listo.
+- websockify va a la IP de Tailscale (`http://<IP-tailscale>:6080`) o a
+  `127.0.0.1:6080`; nunca a `localhost` si el bind es de la IP de Tailscale.
+- Después de arrancar el túnel, registra la URL obtenida en la KV (`origin`).
+  Si no se registra, el enlace fijo devuelve error.
+
+## 3.2 Resolución de pantalla
+
+- Usa una resolución **alta y vertical** (más alto que ancho), tipo 1080×1920 o
+  1440×1600.
+- Motivo: en pantallas anchas y bajas las páginas se cortan y hay que hacer scroll
+  para ver los botones importantes; en vertical se ve todo de arriba abajo.
+- Comprueba que la ventana del navegador esté maximizada dentro de esa resolución.
+
+## 3.3 Verificación obligatoria (con pruebas, no con "debería funcionar")
+
+Antes de darme el enlace, comprueba y reporta:
+
+```bash
+# a) la página responde
+curl -s -o /dev/null -w "%{http_code}\n" "https://<host>.pages.dev/<GERBANG>/vnc.html"
+
+# b) el certificado es Google Trust Services (compatible con móviles viejos)
+echo | openssl s_client -connect <host>.pages.dev:443 -servername <host>.pages.dev 2>/dev/null \
+  | openssl x509 -noout -issuer
+
+# c) el WebSocket habla RFB (esto es la prueba real, no el HTML)
+#    debe imprimir: b'RFB 003.008\n'
+
+# d) prueba humana: abre el enlace con ?autoconnect=1&password=<PASSWORD>
+#    el estado de noVNC debe decir: Connected (encrypted) to <host>:9
+```
+
+Si (a) da 200 pero (c) falla, el remote view **no** sirve: el usuario se quedará
+atascado en Connect. No lo entregues así.
+
+## 3.4 Al entregar
+
+Dame en una línea: el enlace fijo, la contraseña, y el resultado de las 4 pruebas
+(200 / GTS / RFB / Connected). Y dime cómo apagarlo:
+
+```bash
+~/.hermes/remote-view/rv-cloud.sh stop
+```
+
+No lo dejes encendido 24 horas: enciéndelo cuando lo pido y apágalo al terminar.
+
+## 3.5 Lo que NO se debe decir al usuario
+
+```
+NO decir: "instala Tailscale", "activa la VPN", "usa este túnel de Cloudflare"
+NO dar:   URL de trycloudflare (cambia en cada arranque)
+NO dar:   URL de workers.dev (muchos móviles muestran advertencia de certificado)
+SÍ dar:   https://<hostname>.pages.dev/<GERBANG>/vnc.html + contraseña
+```
 
 **3.a Generar imágenes con Gemini (web, sesión ya iniciada)**
 - Abre Gemini en el navegador remoto y genera una imagen de prueba.
