@@ -68,11 +68,104 @@ berhenti di tengah.
                      → untuk model DeepSeek (dipakai di langkah 3)
 [ ] Focused DeepSeek → sub-akun/API key terpisah di OpenRouter
                      (dibuat sekarang, tapi TIDAK dipakai di langkah 0)
+[ ] Cloudflare     → akun baru (bukan akun pribadi bos, kalau ini server klien)
+                     + Account API Token (akses penuh untuk akun itu)
+                     + catat ACCOUNT ID
+                     (dipakai untuk hosting pages.dev / workers.dev dan
+                      remote view — lihat A.2.1)
 ```
 
 > **Jangan tertukar:** langkah 0 memakai **OpenRouter DeepSeek (akun "tron")**.
 > **Focused DeepSeek tidak dipakai di langkah 0** — sub-akun itu disiapkan
 > sekarang supaya siap kalau nanti diperlukan, bukan untuk dipasang hari ini.
+
+### A.2.1 Cloudflare — akun + Account API Token (wajib, jangan dilewati)
+
+Cloudflare dipakai untuk dua hal yang sering diminta belakangan:
+
+```
+1. HOSTING tanpa domain  → https://<nama-server>.pages.dev  dan  workers.dev
+2. REMOTE VIEW ke browser → onboarding pihak ke-3, login akun, OTP, CAPTCHA
+   (lihat langkah 3 poin 3 — tanpa Tailscale di HP pemakai)
+```
+
+Kalau akun/token ini belum ada di langkah 0, langkah 3 akan berhenti.
+
+**Yang dibuat:**
+
+```
+[ ] Akun Cloudflare  → dash.cloudflare.com → Sign up
+                       Pakai Gmail pola A.1 (cli.<nama>.<julukan>.<os>@gmail.com)
+                       Kalau ini server KLIEN: akun milik klien, bukan akun bos
+[ ] Account ID       → halaman Overview akun → salin "Account ID" (32 karakter)
+[ ] Account API Token → Manage Account → API Tokens → Create Token
+                        (bukan Global API Key, bukan user token pribadi)
+```
+
+**Izin yang dicentang (pilih satu per satu, jangan pakai template saja):**
+
+```
+ACCOUNT
+  Cloudflare Pages         : Edit     ← pages.dev (hosting + remote view)
+  Workers Scripts          : Edit     ← workers.dev
+  Workers KV Storage       : Edit     ← menyimpan konfigurasi & URL tunnel
+  Cloudflare Tunnel        : Edit     ← tunnel remote view
+  Account Settings         : Read     ← baca Account ID & batas paket
+  Account Analytics        : Read     ← opsional
+  Workers R2 Storage       : Edit     ← kalau perlu simpan file/gambar
+  D1                       : Edit     ← kalau perlu database
+  Queues                   : Edit     ← kalau perlu antrian
+
+ZONE — hanya kalau akun ini punya domain
+  Zone                     : Read
+  DNS                      : Edit
+  SSL and Certificates     : Edit
+  Workers Routes           : Edit
+  Zone Settings            : Edit
+```
+
+**Yang TIDAK boleh dicentang** (bukan karena pelit, tapi karena bisa melebar sendiri):
+
+```
+Account Settings : Edit    → bisa mengubah anggota akun
+API Tokens       : Edit    → bisa membuat token baru tanpa sepengetahuan bos
+Billing          : apa pun  → jangan sama sekali
+```
+
+**Batasi token:** Account Resources → Include → akun itu saja.
+Client IP Filtering opsional (isi IP server kalau IP-nya tetap). TTL: kosongkan
+(tanpa kedaluwarsa) atau 1 tahun.
+
+**Simpan (di luar repo, mode 600):**
+
+```bash
+# ~/.hermes/.env  (dan .env tiap profil kalau perlu)
+CLOUDFLARE_API_TOKEN=***
+CLOUDFLARE_ACCOUNT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+Dengan dua variabel itu, `wrangler` langsung bisa deploy tanpa `wrangler login`:
+
+```bash
+export CLOUDFLARE_API_TOKEN=***
+export CLOUDFLARE_ACCOUNT_ID=xxx
+npx wrangler pages deploy . --project-name <nama-server>
+```
+
+**Verifikasi token sebelum lanjut ke langkah 3:**
+
+```bash
+curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify"
+
+curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+```
+
+Hasil pertama harus `"status":"active"`; hasil kedua tidak boleh `Authentication error`.
+
+> **Satu token per akun/klien.** Jangan memakai satu token untuk semua klien —
+> kalau bocor, semua ikut berisiko. Kalau kerja sama berhenti, cabut tokennya.
 
 Semua kredensial (password, API key, token) disimpan **di luar repo**. Kalau
 sampai masuk repo lalu repo ter-push, kredensial itu dianggap bocor.
@@ -226,7 +319,7 @@ Centang satu per satu. Jangan mulai Langkah 1 sebelum semuanya tercentang.
 ### Urutan kerja — kerjakan dari atas ke bawah
 
 ```
-a. [ ] Gmail + akun lainnya
+a. [ ] Gmail + akun lainnya (termasuk Cloudflare + Account API Token, lihat A.2.1)
        Gmail pola cli.<nama>.<julukan>.<os>@gmail.com
        + GitHub (repo private "Pull Issue Content")
        + Groq
@@ -259,6 +352,10 @@ f. [ ] Hermes terpasang + model OpenRouter DeepSeek
 [ ] Akun Groq + API key sudah ada (untuk STT bahasa "id")
 [ ] Akun OpenRouter "tron" + API key sudah ada
 [ ] Sub-akun focused-deepseek sudah dibuat (belum dipasang)
+[ ] Akun Cloudflare sudah dibuat (akun klien, bukan akun bos)
+[ ] Account ID Cloudflare sudah dicatat
+[ ] Account API Token Cloudflare sudah dibuat + izin A.2.1 dicentang
+[ ] Token Cloudflare sudah diuji (tokens/verify = active, pages/projects bisa dibaca)
 [ ] Ubuntu Server 24.04 LTS terpasang
 [ ] Username sistem = tslconsulting
 [ ] OpenSSH server dicentang saat instalasi

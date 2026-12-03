@@ -404,6 +404,17 @@ konsultan/urutan-kanal-wa-dulu  WhatsApp siempre primero, antes de FB/IG
 konsultan/status-sore-rolling   elegir formato y tema del status diario
 publishing/status-wa-kirim-massal publicar status: URL pública + lista de JID completa
 publishing/status-story-konsultan formato de story de Tommy
+publishing/google-flow-video-karakter video de avatar (Google Flow, 15 s, 9:16)
+```
+
+Herramientas obligatorias que vienen con ellas (no las reescribas):
+
+```
+scripts/siapkan_video_wa.py        convertir video a h264 Main + keyframe 1 s
+scripts/penjaga_status_harian.py   impedir publicar dos veces el mismo medio
+scripts/jaga_status_wa.py          detectar status que salió en IG/FB pero no en WA
+scripts/putar_format.py            rotar los 4 formatos de status
+scripts/flow_video.py              generar video de avatar en Google Flow
 ```
 
 Después de copiarlas, comprueba de verdad, una por una, que el comando o endpoint
@@ -487,9 +498,68 @@ Prueba real = el status se ve en el teléfono y aparece "N vistas" en Mi estado.
 Límites prácticos que debes respetar al automatizar:
 
 ```
-Video de status: máximo ±30 segundos por corte (los de 61–93 s se cortan)
+Video de status: hasta 59 s es lo que se usa hoy (59,5 s verificado, se reproduce bien)
+                 No hay evidencia de que 61–93 s se corten: NO lo afirmes sin medirlo.
 Destinatarios: todos los contactos, en una sola lista, sin tope (miles está bien)
-Frecuencia: una publicación por día; un status = un solo envío
+Frecuencia: las veces que haga falta al día, PERO cada medio distinto UNA sola vez.
+            Un status = un solo envío. El "máximo 1×/día" es SOLO contra duplicados.
+```
+
+### 7.b.3 🔴 LO QUE ESTÁ CONFIRMADO QUE FUNCIONA (y lo que se confirmó que FALLA)
+
+Verificado el 3 Dic 2026 con tommy.s.lessiohadi. La regla es simple: **repetir lo
+confirmado, no repetir lo confirmado como fallo.**
+
+```
+CONFIRMADO QUE FUNCIONA                          CONFIRMADO QUE FALLA
+------------------------------------------------ -----------------------------
+h264 MAIN profile (no High)                      h264 High -> algunos Android
+keyframe cada 1 s (-g 30 -keyint_min 30)           "Couldn't play", hay que
+bitrate 600k video / 48k audio                      deslizar y volver para que
+faststart (moov antes de mdat)                      arranque
+audio AAC 44.1 kHz, dimensiones PARES            keyframes cada 250 frames
+timeout del cliente 3600 s                       timeout 900 s: corta el envío
+un solo POST con toda la lista                     en el minuto 15 (medido:
+total de contactos                                 14:16→14:31), la mitad de
+                                                   los destinatarios queda a medias
+                                                 reunir por nombre de archivo para
+                                                   detectar duplicados (el nombre en
+                                                   Cloudflare ≠ nombre local)
+                                                 confiar en el id de la historia:
+                                                   cada envío genera un id NUEVO,
+                                                   compararlo no detecta duplicado
+```
+
+Regla de oro aprendida: **si el archivo se reproduce bien en el teléfono de los
+contactos, no toques el método.** El aviso "Couldn't play" en el teléfono del dueño
+NO significa que el envío falló — los contactos lo vieron y se reprodujo solo.
+Antes de "arreglar" nada, pregunta si se reprodujo en otros teléfonos.
+
+```bash
+# Preparar el video para WhatsApp (obligatorio, no opcional)
+python3 scripts/siapkan_video_wa.py <video_wm.mp4> -o <nombre>_wa.mp4 \
+        --bitrate 600k --audio 48k
+# resultado esperado: "profil: Main", "decode: BERSIH", tamaño igual o menor
+```
+
+### 7.b.4 🔴 GUARDIA CONTRA DUPLICADOS Y CONTRA OMISIONES
+
+Dos fallos reales del 3 Dic 2026, ambos con guardia ya instalada:
+
+```
+1. DUPLICADO en IG: el mismo video se publicó dos veces (12:54:55 y 12:55:51)
+   porque el script de IG se ejecutó otra vez. IG no permite borrar stories por API.
+   -> GUARDIA: scripts/penjaga_status_harian.py
+      --cek <archivo> --kanal IG|FBP|WA   -> exit 3 = YA se envió hoy, NO enviar
+      --catat <archivo> --kanal IG --id <id>
+      Compara huella md5+nombre+tamaño, NO el id (los ids cambian en cada envío).
+
+2. OMISIÓN en WA: el video del mediodía nunca se envió a WA porque el agente
+   supuso que "la cuota de 1×/día ya se usó con el status de la mañana".
+   -> FALSO: el status de imagen de la mañana y el video del mediodía son DOS
+      status DISTINTOS; los dos se envían el mismo día.
+   -> GUARDIA: scripts/jaga_status_wa.py  (+ cron 14:45 y 20:45, silencioso si todo ok)
+      Compara lo que salió en IG/FBP con lo que llegó a WA y envía lo que falta.
 ```
 
 ## 7.c SET EXACTO QUE HAY QUE DESCARGAR (versiones verificadas)
