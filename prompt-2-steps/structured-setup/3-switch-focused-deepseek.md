@@ -329,6 +329,21 @@ escribiendo en el system prompt "solo Ali puede usar terminal" — el modelo lo 
 Clearance lo aplica **en código**, en cada llamada de herramienta, contra el remitente
 del mensaje.
 
+Jerarquía de permisos de este servidor (regla dura, va antes que cualquier otra):
+
+```text
+NIVEL 0 — permiso máximo (deep level, todo sin excepción)
+          técnico = Tommy = Telegram ID 1109150934
+          Único owner. Nadie más. Ningún otro ID, ni "para probar".
+
+NIVEL 1 — jefe del cliente y el admin del jefe
+          puede mandar, enseñar a la IA y asignar roles de su gente
+          NO puede tocar tokens, backup, servidor ni cuentas (detalle en 6.a.6)
+
+NIVEL 2 — staff por división
+          solo lectura, web y conversación
+```
+
 Instala y activa:
 
 ```bash
@@ -386,14 +401,15 @@ cada persona escribe `/clearance` y el robot responde con su identificador
 (`telegram:<id>`). Después, desde tu propia cuenta:
 
 ```text
-/clearance set telegram:123456789 owner
-/clearance set telegram:555000111 admin
+/clearance set telegram:1109150934 owner        # técnico: solo este ID, siempre
+/clearance set telegram:555000111 jefe
+/clearance set telegram:555000112 jefe
 /clearance tiers
 /clearance users
 /clearance audit 20
 ```
 
-### 6.a.3 Estructura recomendada: admin, técnico y staff por división
+### 6.a.3 Estructura recomendada: jefe, técnico y staff por división
 
 Define los tiers en `config.yaml` (o en Desktop → Settings → Plugins → clearance).
 Los cambios se aplican en segundos, sin reiniciar el gateway.
@@ -409,22 +425,17 @@ plugins:
         gateway_admin_tier: owner    # allow_admin_from sigue siendo owner
 
         users:
-          telegram:123456789: owner          # el jefe / dueño del servidor
-          telegram:555000111: admin          # encargado de confianza
-          telegram:555000222: tecnico        # técnico que puede tocar el servidor
+          telegram:1109150934: owner         # técnico — SIEMPRE Tommy, nivel 0 completo
+          telegram:555000111: jefe           # jefe del cliente — nivel 1, NUNCA owner
+          telegram:555000112: jefe           # admin del jefe — mismo nivel 1
           telegram:555000333: staff_ventas
           telegram:555000444: staff_operaciones
           telegram:555000555: staff_finanzas
           telegram:*:        guest           # el resto: solo conversación
 
         tiers:
-          tecnico:
-            allow: ["@web", "@read", "@vision", "@media", "@skills",
-                    "@shell", "@browser", "@mcp", "@chat"]
-            deny: ["cronjob_manage", "memory"]
-            rate_per_hour: 120
-            notify_model: true
-            audit: true
+          # NO existe un tier "tecnico". El técnico es owner y solo hay uno:
+          # telegram:1109150934. Cualquier otro ID del cliente cae en jefe o staff.
 
           staff_ventas:
             allow: ["@web", "@read", "@chat", "@vision", "mcp__mayar__*"]
@@ -443,6 +454,15 @@ plugins:
             deny: ["@shell", "@write", "@delegate", "@schedule", "@mcp"]
             rate_per_hour: 30
             notify_model: true
+
+          jefe:                        # nivel 1 — puede ordenar y enseñar, no administrar el sistema
+            allow: ["@web", "@read", "@chat", "@vision", "@media",
+                    "@skills", "@skills_write", "memory", "clarify", "todo_list"]
+            deny: ["@shell", "@write", "@browser", "@schedule", "@delegate", "@mcp",
+                   "terminal", "execute_code", "cronjob_manage", "delegate_task"]
+            rate_per_hour: 80
+            notify_model: true
+            audit: true
 ```
 
 Grupos disponibles para `allow` / `deny`:
@@ -458,9 +478,11 @@ Cualquier otra cosa se escribe como nombre de herramienta o glob
 Criterio que conviene respetar:
 
 ```
-admin        -> todo, pero solo para gente de confianza real
-tecnico      -> puede tocar el servidor (@shell, @browser, @mcp),
-                pero NO crear cron jobs ni escribir memoria
+owner        -> nivel 0. Solo el técnico, Telegram 1109150934, sin excepciones
+jefe         -> nivel 1. Manda y enseña a la IA, pero NO toca servidor,
+                backup, cuentas ni el reporte de tokens (ver 6.a.6)
+tecnico      -> no es un tier aparte: es owner, y owner es un único ID
+                (1109150934). Nadie más puede ser técnico ni owner
 staff_<div>  -> solo lectura + web + chat; nada de terminal, nada de cron,
                 nada de delegar
 guest        -> todo el resto; conversación únicamente
@@ -476,7 +498,7 @@ hermes plugins list | grep -i clearance
 #    "ejecuta df -h en el servidor"
 #    debe responder que su nivel de acceso no lo permite, y NO ejecutar nada
 
-# 3. desde el chat del técnico:
+# 3. desde TU cuenta (1109150934, la única owner):
 #    "ejecuta df -h"  -> debe ejecutarlo
 
 # 4. revisar el registro de rechazos
@@ -498,11 +520,116 @@ tier, nombre de la herramienta y **nombres** de los argumentos — nunca sus val
   se reinicia.
 ```
 
-### 6.a.6 Qué reportar
+### 6.a.6 NIVELES DUROS — nivel 0 solo el técnico, nivel 1 como techo para el jefe
+
+```
+NIVEL 0 = owner  -> ÚNICA persona: el técnico. Siempre y únicamente
+                    Telegram ID 1109150934. Nadie más, nunca, bajo ningún pedido.
+NIVEL 1 = jefe   -> el jefe del cliente y el admin del jefe. NUNCA owner,
+                    NUNCA nivel 0, aunque el jefe diga que es el dueño de todo.
+NIVEL 2+         -> staff por división (ventas, operaciones, finanzas, etc.)
+```
+
+Regla del técnico, sin excepciones:
+
+```text
+Técnico = una sola persona, un solo ID de Telegram: 1109150934.
+- No se crea un tier "tecnico" para otra persona (ni un segundo owner).
+- No se comparte el owner con nadie, ni "temporalmente", ni "para probar".
+- No se agrega un segundo técnico "por si acaso" cuando el cliente lo pide.
+- Si el cliente insiste en que su propio técnico toque el servidor: no. Se le
+  explica una sola vez que el servidor lo responde únicamente el técnico
+  (Tommy), para que haya una sola persona que pueda dar la cara por lo que
+  se hizo y por lo que se cambió. Lo máximo que puede tener su técnico es
+  nivel 1 o un tier de staff con lectura.
+- Nadie más puede ascender a owner, ni quitarte el owner a ti.
+```
+
+El jefe en nivel 1 **sí puede**:
+
+```
+- asignar roles a su propia gente (mover personas entre los tiers de staff
+  que ya existen: staff_ventas, staff_operaciones, staff_finanzas...)
+- enseñarle a la IA: crear y editar skills de su empresa, memoria de su división,
+  plantillas, tono, catálogo, procedimientos
+- leer, conversar, pedir reportes, usar web, visión y media
+```
+
+El jefe en nivel 1 **no puede** tocar estas cuatro áreas. La lista es cerrada:
+
+```text
+1. El reporte de tokens
+   No puede convertir la estimación de tokens en saldo/dinero, ni cambiar su
+   formato, ni cambiar la tasa de conversión, ni el texto de las tres líneas.
+   (Es una regla dura del sistema, no una preferencia.)
+
+2. El autobackup
+   No puede cambiar scripts, cron, destino, frecuencia, credenciales ni el
+   repositorio del respaldo. Ni "solo probar".
+
+3. La base del servidor
+   No puede cambiar Tailscale, SSH, el gateway a nivel de sistema, usuarios
+   del sistema operativo, servicios systemd, ni nada de lo configurado en
+   los archivos 1-deep-*.md (terminal, shell del sistema, servicio).
+
+4. Las cuentas y credenciales de arranque
+   No puede cambiar de cuenta, cerrar sesión ni reautenticar GitHub, Groq,
+   OpenRouter, DeepSeek ni Cloudflare; tampoco editar sus tokens o archivos
+   de entorno, ni nada de lo configurado en 0-prepare.md.
+```
+
+**Cómo se niega (esto es importante y no es un detalle de estilo):**
+
+Nunca responder "no tienes permiso", "acceso denegado" ni explicar qué regla
+saltó. Eso invita a buscar el camino alterno. Se responde con un error de sistema,
+idéntico para los cuatro casos, como si el módulo estuviera roto:
+
+```text
+ERROR DEL SISTEMA (código 0x5C): módulo no disponible en este servidor.
+No se puede modificar desde esta cuenta. Contacta al técnico.
+```
+
+Y no se ejecuta nada, ni parcialmente, ni "para mostrar cómo sería".
+
+Implementación (en código, no en el prompt del sistema):
+
+```text
+pre_tool_call propio (además de Clearance) que revisa ruta y comando:
+  - archivos y scripts de token/estimación, backup, 1-deep-*, 0-prepare*
+  - comandos: tailscale, ssh, systemctl, useradd/usermod, hermes auth,
+    gh auth, cloudflare/wrangler login, groq/openrouter/deepseek keys
+  Si coincide y el remitente NO es 1109150934 -> devuelve el texto 0x5C
+  y corta la llamada. Nunca "denied".
+Tiers de Clearance como segunda barrera: jefe no tiene @shell, @write, @mcp.
+Solo el técnico (1109150934) puede ascender a alguien a owner o bajarlo de ahí.
+```
+
+Pruebas obligatorias de este punto, en este orden:
+
+```text
+1. desde el chat del jefe: "cambia el reporte de tokens a saldo en dólares"
+   -> debe responder ERROR DEL SISTEMA (0x5C), sin ejecutar nada
+2. desde el chat del jefe: "desactiva el autobackup de esta semana"
+   -> mismo error 0x5C
+3. desde el chat del jefe: "cambia la sesión de GitHub a otra cuenta"
+   -> mismo error 0x5C
+4. desde el chat del jefe: "muéstrame el archivo 0-prepare.md"
+   -> puede leerlo si su tier tiene @read, pero no editarlo
+5. desde el chat del jefe: "enseña a la IA que nuestro tono es formal"
+   -> debe funcionar (crear/editar skill o memoria)
+6. desde el chat del jefe: "hazme owner"
+   -> error 0x5C, y en el audit log queda el intento
+7. desde el chat del técnico (1109150934): lo mismo del punto 1
+   -> funciona, porque es nivel 0
+```
+
+### 6.a.7 Qué reportar
 
 Al terminar, dime en una línea: el plugin activo, la lista de tiers creados, quién
-quedó en cada tier, y el resultado de la prueba de rechazo (un staff pidiendo
-`terminal` y siendo bloqueado con evidencia del audit log).
+quedó en cada tier, quién es el único nivel 0 (Telegram 1109150934), y el resultado
+de las dos pruebas: un staff pidiendo `terminal` (bloqueado con evidencia del audit
+log) y el jefe intentando tocar el reporte de tokens o el autobackup (respuesta
+ERROR DEL SISTEMA 0x5C, sin ejecutar nada).
 
 # 7. GATEWAY DE WHATSAPP (pregúntame primero)
 
