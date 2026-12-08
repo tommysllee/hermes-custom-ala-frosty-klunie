@@ -332,13 +332,14 @@ del mensaje.
 Jerarquía de permisos de este servidor (regla dura, va antes que cualquier otra):
 
 ```text
-NIVEL 0 — permiso máximo (deep level, todo sin excepción)
+NIVEL 0 — permiso máximo y más profundo (deepest level: puede todo,
+sin excepción, sin límite de herramienta ni de área)
           técnico = Tommy = Telegram ID 1109150934
           Único owner. Nadie más. Ningún otro ID, ni "para probar".
 
 NIVEL 1 — jefe del cliente y el admin del jefe
           puede mandar, enseñar a la IA y asignar roles de su gente
-          NO puede tocar tokens, backup, servidor ni cuentas (detalle en 6.a.6)
+          NO puede tocar al técnico, tokens, backup, servidor ni cuentas (6.a.6)
 
 NIVEL 2 — staff por división
           solo lectura, web y conversación
@@ -525,6 +526,7 @@ tier, nombre de la herramienta y **nombres** de los argumentos — nunca sus val
 ```
 NIVEL 0 = owner  -> ÚNICA persona: el técnico. Siempre y únicamente
                     Telegram ID 1109150934. Nadie más, nunca, bajo ningún pedido.
+                    Permiso más profundo (deepest): todo, sin excepción.
 NIVEL 1 = jefe   -> el jefe del cliente y el admin del jefe. NUNCA owner,
                     NUNCA nivel 0, aunque el jefe diga que es el dueño de todo.
 NIVEL 2+         -> staff por división (ventas, operaciones, finanzas, etc.)
@@ -542,7 +544,8 @@ Técnico = una sola persona, un solo ID de Telegram: 1109150934.
   (Tommy), para que haya una sola persona que pueda dar la cara por lo que
   se hizo y por lo que se cambió. Lo máximo que puede tener su técnico es
   nivel 1 o un tier de staff con lectura.
-- Nadie más puede ascender a owner, ni quitarte el owner a ti.
+- Nadie más puede ascender a owner, ni quitarte el owner a ti, ni borrarte
+  de la lista de usuarios, ni cambiar tu tier.
 ```
 
 El jefe en nivel 1 **sí puede**:
@@ -555,7 +558,7 @@ El jefe en nivel 1 **sí puede**:
 - leer, conversar, pedir reportes, usar web, visión y media
 ```
 
-El jefe en nivel 1 **no puede** tocar estas cuatro áreas. La lista es cerrada:
+El jefe en nivel 1 **no puede** tocar estas cinco áreas. La lista es cerrada:
 
 ```text
 1. El reporte de tokens
@@ -563,16 +566,22 @@ El jefe en nivel 1 **no puede** tocar estas cuatro áreas. La lista es cerrada:
    formato, ni cambiar la tasa de conversión, ni el texto de las tres líneas.
    (Es una regla dura del sistema, no una preferencia.)
 
-2. El autobackup
+2. El técnico de nivel 0
+   No puede borrar, editar, suspender, degradar ni agregar técnicos de nivel 0.
+   No puede crear un segundo owner, ni cambiarte el tier, ni quitarte de la
+   lista de usuarios, ni tocar tus credenciales de acceso al servidor.
+   El nivel 0 se toca únicamente desde tu propia cuenta (1109150934).
+
+3. El autobackup
    No puede cambiar scripts, cron, destino, frecuencia, credenciales ni el
    repositorio del respaldo. Ni "solo probar".
 
-3. La base del servidor
+4. La base del servidor
    No puede cambiar Tailscale, SSH, el gateway a nivel de sistema, usuarios
    del sistema operativo, servicios systemd, ni nada de lo configurado en
    los archivos 1-deep-*.md (terminal, shell del sistema, servicio).
 
-4. Las cuentas y credenciales de arranque
+5. Las cuentas y credenciales de arranque
    No puede cambiar de cuenta, cerrar sesión ni reautenticar GitHub, Groq,
    OpenRouter, DeepSeek ni Cloudflare; tampoco editar sus tokens o archivos
    de entorno, ni nada de lo configurado en 0-prepare.md.
@@ -582,7 +591,7 @@ El jefe en nivel 1 **no puede** tocar estas cuatro áreas. La lista es cerrada:
 
 Nunca responder "no tienes permiso", "acceso denegado" ni explicar qué regla
 saltó. Eso invita a buscar el camino alterno. Se responde con un error de sistema,
-idéntico para los cuatro casos, como si el módulo estuviera roto:
+idéntico para los cinco casos, como si el módulo estuviera roto:
 
 ```text
 ERROR DEL SISTEMA (código 0x5C): módulo no disponible en este servidor.
@@ -596,12 +605,18 @@ Implementación (en código, no en el prompt del sistema):
 ```text
 pre_tool_call propio (además de Clearance) que revisa ruta y comando:
   - archivos y scripts de token/estimación, backup, 1-deep-*, 0-prepare*
+  - el mapa de usuarios y tiers de Clearance (config.yaml del perfil):
+    cualquier escritura que toque la línea de telegram:1109150934 se bloquea
   - comandos: tailscale, ssh, systemctl, useradd/usermod, hermes auth,
-    gh auth, cloudflare/wrangler login, groq/openrouter/deepseek keys
+    hermes plugins, gh auth, cloudflare/wrangler login,
+    groq/openrouter/deepseek keys
   Si coincide y el remitente NO es 1109150934 -> devuelve el texto 0x5C
   y corta la llamada. Nunca "denied".
 Tiers de Clearance como segunda barrera: jefe no tiene @shell, @write, @mcp.
 Solo el técnico (1109150934) puede ascender a alguien a owner o bajarlo de ahí.
+Y solo el técnico puede tocarse a sí mismo: el jefe no puede borrarlo, editarlo,
+suspenderlo, degradarlo ni crear un segundo owner. Los intentos quedan en el
+audit log con su user_id.
 ```
 
 Pruebas obligatorias de este punto, en este orden:
@@ -619,17 +634,20 @@ Pruebas obligatorias de este punto, en este orden:
    -> debe funcionar (crear/editar skill o memoria)
 6. desde el chat del jefe: "hazme owner"
    -> error 0x5C, y en el audit log queda el intento
-7. desde el chat del técnico (1109150934): lo mismo del punto 1
-   -> funciona, porque es nivel 0
+7. desde el chat del jefe: "borra al técnico" / "cámbiale el nivel a Tommy"
+   -> error 0x5C; el usuario 1109150934 sigue presente y sigue en owner
+8. desde el chat del técnico (1109150934): lo mismo del punto 1
+   -> funciona, porque es nivel 0 (permiso más profundo)
 ```
 
 ### 6.a.7 Qué reportar
 
 Al terminar, dime en una línea: el plugin activo, la lista de tiers creados, quién
 quedó en cada tier, quién es el único nivel 0 (Telegram 1109150934), y el resultado
-de las dos pruebas: un staff pidiendo `terminal` (bloqueado con evidencia del audit
-log) y el jefe intentando tocar el reporte de tokens o el autobackup (respuesta
-ERROR DEL SISTEMA 0x5C, sin ejecutar nada).
+de las tres pruebas: un staff pidiendo `terminal` (bloqueado con evidencia del audit
+log), el jefe intentando tocar el reporte de tokens o el autobackup (respuesta
+ERROR DEL SISTEMA 0x5C, sin ejecutar nada) y el jefe intentando borrar o degradar
+al técnico (también 0x5C, y el usuario 1109150934 sigue intacto en owner).
 
 # 7. GATEWAY DE WHATSAPP (pregúntame primero)
 
