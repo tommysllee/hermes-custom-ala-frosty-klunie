@@ -262,7 +262,95 @@ Dame en una línea: el enlace fijo, la contraseña, y el resultado de las 4 prue
 
 No lo dejes encendido 24 horas: enciéndelo cuando lo pido y apágalo al terminar.
 
-## 3.5 Lo que NO se debe decir al usuario
+## 3.5 Skill para crear videos con Google Flow (Gemini) — método obligatorio
+_(añadido 9 Des 2026 · 23.05 WIB)_
+
+Cuando yo diga "hazme un video con Flow" / "video de avatar", no improvises: el
+método vive en una skill aparte y esta sección fija lo que NO puede variar.
+
+**Dónde se hace clic** (genérico, sirve en cualquier proyecto):
+
+```
+1. Abre Flow en el navegador del remote view (sesión ya iniciada).
+2. Entra al proyecto correcto desde la lista de proyectos. Si un proyecto abre
+   404, es de otra cuenta: cambia de proyecto, no de estrategia.
+3. Pulsa "New" / "Nuevo" para abrir el cuadro de prompt.
+4. Elige modelo de video y relación de aspecto ANTES de escribir el prompt.
+5. Escribe el prompt, adjunta la imagen/personaje de referencia si hace falta y
+   pulsa Generate. Espera el render; no vuelvas a pulsar Generate, duplica el
+   consumo de créditos.
+```
+
+**Cómo se descarga** (aquí es donde se pierde el archivo):
+
+```
+1. Abre el clip generado (un clic sobre la tarjeta).
+2. En la barra superior del visor, pulsa el icono de descarga (⬇).
+3. Elige 720p. El archivo cae en la carpeta de descargas del servidor.
+4. Muévelo a la carpeta de trabajo y verifícalo con ffprobe: duración, tamaño,
+   resolución. Si lo descargado es JPG y no MP4, la causa es cuenta sin créditos
+   de video o proyecto equivocado, no un botón roto.
+5. Si el panel lateral tapa la tarjeta, haz zoom out y desplázate. Nunca pulses
+   a ciegas: un clic desviado puede mover el clip a la papelera.
+```
+
+**Reglas de clic** (ya costaron archivos perdidos):
+
+```
+- Prefiere aria-label del DOM antes que coordenadas de pantalla.
+- La captura que evalúas suele venir reducida a la mitad: multiplica por 2
+  antes de convertirla en coordenadas reales.
+- Cierra primero los diálogos que aparecen encima (cookies, "no gracias");
+  mientras estén vivos, los clics al fondo fallan en silencio.
+- Si un botón no aparece, NO inventes su posición: describe exactamente lo que
+  ves en pantalla y detente.
+```
+
+Al entregar: ruta exacta del archivo, duración, tamaño, resolución, y qué cambió
+(prompt / modelo) respecto al video anterior.
+
+## 3.6 Mantener las sesiones activas (cada 12 horas, 1 minuto)
+_(añadido 9 Des 2026 · 23.05 WIB)_
+
+Dos sesiones se caen solas si nadie las usa:
+
+```
+Cloudflare (wrangler OAuth)   -> caduca ~24 h; el refresh token también puede
+                                 ser rechazado (403). Síntoma para el usuario:
+                                 el enlace pages.dev responde 530 / 1016.
+Google / Gemini / Flow        -> la sesión del perfil se cierra por inactividad.
+```
+
+**Método obligatorio:**
+
+```
+1. Cada 12 horas abre el remote view, deja el navegador 60 segundos en las
+   páginas que importan (panel de Cloudflare, Gemini/Flow, correo si aplica) y
+   ciérralo. Sesenta segundos bastan para refrescar cookies.
+2. Si el remote view ya está encendido porque el usuario lo está usando, NO lo
+   toques: salta la ronda y anótalo en el log.
+3. En la misma ronda comprueba el token de Cloudflare (`wrangler whoami`). Si
+   falla, repáralo en el acto: `wrangler login --browser=false`, abre la URL en
+   el navegador del remote view, pulsa la cuenta y luego "Authorize". El éxito
+   se reconoce por la línea `Successfully logged in.`
+4. Vuelve a registrar la URL del túnel en la KV después de cada arranque. Sin
+   ese registro el enlace fijo sigue dando 530 aunque el túnel esté vivo.
+5. Deja constancia en un log: fecha, hora WIB, si se abrió o se saltó, y el
+   estado del token.
+```
+
+**Diagnóstico rápido (no confundir causas):**
+
+```
+530 / 1016 en pages.dev     -> túnel apagado o KV con URL vieja
+"not authenticated"         -> OAuth caducado
+RFB falla pero HTTP da 200  -> x11vnc / websockify no están levantados
+```
+
+Lo que NO se hace: dejar el remote view 24 horas abierto por comodidad, ni pedir
+al usuario que haga estos clics. Es tarea del agente.
+
+## 3.7 Lo que NO se debe decir al usuario
 
 ```
 NO decir: "instala Tailscale", "activa la VPN", "usa este túnel de Cloudflare"
