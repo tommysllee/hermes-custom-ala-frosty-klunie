@@ -320,7 +320,7 @@ Si digo que sí:
 
 Si digo que no, sáltalo y sigue.
 
-## 6.a PLUGIN CLEARANCE — permisos por persona (admin, técnico, staff por división)
+## 6.a PLUGIN CLEARANCE — permisos por persona (SuperAdmin, Dirección, 1b, 2*, staff)
 
 El gateway de Telegram decide **quién puede hablar** conmigo. Clearance decide
 **qué puede ordenarme cada uno**. Sin este plugin, todo el que está permitido en el
@@ -329,21 +329,62 @@ escribiendo en el system prompt "solo Ali puede usar terminal" — el modelo lo 
 Clearance lo aplica **en código**, en cada llamada de herramienta, contra el remitente
 del mensaje.
 
-Jerarquía de permisos de este servidor (regla dura, va antes que cualquier otra):
+Jerarquía de permisos de este servidor (regla dura, va antes que cualquier otra).
+Los nombres de puesto son los que usa el cliente; los números son los que aplica
+el plugin. Cada nivel solo puede tocar los niveles **por debajo** del suyo.
 
 ```text
-NIVEL 0 — permiso máximo y más profundo (deepest level: puede todo,
-sin excepción, sin límite de herramienta ni de área)
-          técnico = Tommy = Telegram ID 1109150934
-          Único owner. Nadie más. Ningún otro ID, ni "para probar".
+NIVEL 0 — SuperAdmin
+  Quién   : Tommy, Telegram ID 1109150934. UNA sola persona, siempre la misma.
+  Permiso : el más profundo (deepest permission). Puede TODO, sin excepción,
+            incluida la modificación del sistema, del backup, de las cuentas,
+            del propio plugin y de cualquier nivel inferior.
+  Nadie más puede ser nivel 0, ni "temporalmente", ni "para probar".
 
-NIVEL 1 — jefe del cliente y el admin del jefe
-          puede mandar, enseñar a la IA y asignar roles de su gente
-          NO puede tocar al técnico, tokens, backup, servidor ni cuentas (6.a.6)
+NIVEL 1 — Dirección Operativa (Direktur Operasional)
+  Quién   : UNA sola persona (el jefe del cliente).
+  Permiso : todo, EXCEPTO modificar el sistema y EXCEPTO modificar al SuperAdmin.
+            Puede crear y cambiar roles de nivel 1b, 2*, 3 (nunca nivel 0).
 
-NIVEL 2 — staff por división
-          solo lectura, web y conversación
+NIVEL 1b — Admin de Dirección / Direktur Utama / otros directores
+  Quién   : cuantas personas haga falta (puede no existir todavía).
+  Permiso : todo, EXCEPTO modificar el sistema, al SuperAdmin y al nivel 1.
+            Puede crear y cambiar roles de nivel 2*, 3.
+
+NIVEL 2, 2b, 2c, 2d... — Manager, Asmen, Supervisor, As SPV, jefes de división
+  Quién   : cuantas personas haga falta (vertical u horizontal, antes del
+            ejecutor final).
+  Permiso : todo, EXCEPTO modificar el sistema, al SuperAdmin, al nivel 1 y al
+            nivel 1b; y EXCEPTO abrir páginas web cuyas credenciales pertenecen
+            a nivel 1 o 1b.
+            Puede crear y cambiar roles de nivel 3.
+
+NIVEL 3 — staff ejecutor: analista, research, ventas, creador de contenido,
+          marketing, surveyor, personal de campo
+  Quién   : cuantas personas haga falta.
+  Permiso : todo lo de su trabajo, EXCEPTO modificar el sistema, al SuperAdmin,
+            al nivel 1, al 1b y a cualquier nivel 2-*; y EXCEPTO abrir páginas
+            web cuyas credenciales pertenecen a nivel 1, 1b o 2-*.
 ```
+
+Matriz de lo que cada nivel puede modificar (nadie toca hacia arriba ni a sí mismo):
+
+```text
+quién modifica ↓   | 0 | 1 | 1b | 2* | 3 | sistema | backup | cuentas
+NIVEL 0 SuperAdmin | - | sí| sí | sí | sí| sí      | sí     | sí
+NIVEL 1 Dirección  | no| - | sí | sí | sí| no      | no     | no
+NIVEL 1b AdminDir  | no| no| -  | sí | sí| no      | no     | no
+NIVEL 2* Manager   | no| no| no | -  | sí| no      | no     | no
+NIVEL 3 Staff      | no| no| no | no | - | no      | no     | no
+```
+
+Cualquier "no" de esa matriz responde el error de sistema 0x5C descrito en 6.a.6
+— nunca "acceso denegado", nunca una explicación de qué regla saltó.
+
+Credenciales web con nivel: cada credencial guardada lleva un `min_level`.
+Para abrirla hace falta un tier igual o superior; si no, 0x5C y no se abre.
+Así el nivel 2* no ve las credenciales de Dirección, y el nivel 3 no ve las de
+ningún jefe.
 
 Instala y activa:
 
@@ -402,15 +443,16 @@ cada persona escribe `/clearance` y el robot responde con su identificador
 (`telegram:<id>`). Después, desde tu propia cuenta:
 
 ```text
-/clearance set telegram:1109150934 owner        # técnico: solo este ID, siempre
-/clearance set telegram:555000111 jefe
-/clearance set telegram:555000112 jefe
+/clearance set telegram:1109150934 owner        # NIVEL 0 SuperAdmin: solo este ID
+/clearance set telegram:555000111 direktur      # NIVEL 1 Dirección Operativa
+/clearance set telegram:555000112 admin_direksi # NIVEL 1b
+/clearance set telegram:555000333 manager       # NIVEL 2*
 /clearance tiers
 /clearance users
 /clearance audit 20
 ```
 
-### 6.a.3 Estructura recomendada: jefe, técnico y staff por división
+### 6.a.3 Estructura de tiers: SuperAdmin, Dirección, 1b, 2* y 3
 
 Define los tiers en `config.yaml` (o en Desktop → Settings → Plugins → clearance).
 Los cambios se aplican en segundos, sin reiniciar el gateway.
@@ -426,44 +468,74 @@ plugins:
         gateway_admin_tier: owner    # allow_admin_from sigue siendo owner
 
         users:
-          telegram:1109150934: owner         # técnico — SIEMPRE Tommy, nivel 0 completo
-          telegram:555000111: jefe           # jefe del cliente — nivel 1, NUNCA owner
-          telegram:555000112: jefe           # admin del jefe — mismo nivel 1
-          telegram:555000333: staff_ventas
-          telegram:555000444: staff_operaciones
-          telegram:555000555: staff_finanzas
-          telegram:*:        guest           # el resto: solo conversación
+          telegram:1109150934: owner              # NIVEL 0 SuperAdmin — SOLO este ID
+          telegram:555000111: direktur            # NIVEL 1  Dirección Operativa (1 persona)
+          telegram:555000112: admin_direksi       # NIVEL 1b (puede haber muchos)
+          telegram:555000113: admin_direksi       # NIVEL 1b
+          telegram:555000333: manager             # NIVEL 2* (puede haber muchos)
+          telegram:555000334: manager             # NIVEL 2b
+          telegram:555000444: staff_ventas        # NIVEL 3
+          telegram:555000555: staff_operaciones   # NIVEL 3
+          telegram:555000666: staff_finanzas      # NIVEL 3
+          telegram:*:        guest                # el resto: solo conversación
 
         tiers:
-          # NO existe un tier "tecnico". El técnico es owner y solo hay uno:
-          # telegram:1109150934. Cualquier otro ID del cliente cae en jefe o staff.
+          # owner = nivel 0. Solo hay uno: telegram:1109150934.
+          # No existe un tier aparte para "técnico": el técnico es el owner.
 
-          staff_ventas:
-            allow: ["@web", "@read", "@chat", "@vision", "mcp__mayar__*"]
-            deny: ["@shell", "@write", "@delegate", "@schedule", "@mcp"]
-            rate_per_hour: 40
+          direktur:                     # NIVEL 1 — todo, salvo sistema y SuperAdmin
+            level: 1
+            allow: ["@web", "@vision", "@media", "@read", "@write", "@shell",
+                    "@browser", "@memory", "@skills", "@skills_write", "@chat",
+                    "clarify", "todo_list", "memory", "cronjob_manage", "delegate_task"]
+            deny: []
+            rate_per_hour: 200
+            notify_model: true
+            audit: true
+
+           admin_direksi:               # NIVEL 1b — todo, salvo sistema, SuperAdmin y nivel 1
+            level: 15                  # "15" = 1b en este esquema
+            allow: ["@web", "@vision", "@media", "@read", "@write", "@shell",
+                    "@browser", "@memory", "@skills", "@skills_write", "@chat",
+                    "clarify", "todo_list", "memory", "cronjob_manage", "delegate_task"]
+            deny: []
+            rate_per_hour: 200
+            notify_model: true
+            audit: true
+
+          manager:                     # NIVEL 2, 2b, 2c... — salvo sistema, 0, 1, 1b
+            level: 2
+            allow: ["@web", "@vision", "@media", "@read", "@write", "@shell",
+                    "@browser", "@memory", "@skills", "@skills_write", "@chat",
+                    "clarify", "todo_list", "memory", "delegate_task"]
+            deny: ["cronjob_manage"]
+            rate_per_hour: 150
+            notify_model: true
+            audit: true
+
+          staff_ventas:                # NIVEL 3 — ejecutor
+            level: 3
+            allow: ["@web", "@vision", "@media", "@read", "@write", "@shell",
+                    "@browser", "@skills", "@chat", "clarify", "todo_list"]
+            deny: ["cronjob_manage", "delegate_task", "memory"]
+            rate_per_hour: 80
             notify_model: true
 
           staff_operaciones:
-            allow: ["@web", "@read", "@chat", "@media"]
-            deny: ["@shell", "@write", "@delegate", "@schedule", "@mcp"]
-            rate_per_hour: 40
+            level: 3
+            allow: ["@web", "@vision", "@media", "@read", "@write", "@shell",
+                    "@browser", "@skills", "@chat", "clarify", "todo_list"]
+            deny: ["cronjob_manage", "delegate_task", "memory"]
+            rate_per_hour: 80
             notify_model: true
 
           staff_finanzas:
-            allow: ["@web", "@read", "@chat", "mcp__sheets__*"]
-            deny: ["@shell", "@write", "@delegate", "@schedule", "@mcp"]
-            rate_per_hour: 30
+            level: 3
+            allow: ["@web", "@vision", "@media", "@read", "@write", "@shell",
+                    "@browser", "@skills", "@chat", "clarify", "todo_list"]
+            deny: ["cronjob_manage", "delegate_task", "memory"]
+            rate_per_hour: 60
             notify_model: true
-
-          jefe:                        # nivel 1 — puede ordenar y enseñar, no administrar el sistema
-            allow: ["@web", "@read", "@chat", "@vision", "@media",
-                    "@skills", "@skills_write", "memory", "clarify", "todo_list"]
-            deny: ["@shell", "@write", "@browser", "@schedule", "@delegate", "@mcp",
-                   "terminal", "execute_code", "cronjob_manage", "delegate_task"]
-            rate_per_hour: 80
-            notify_model: true
-            audit: true
 ```
 
 Grupos disponibles para `allow` / `deny`:
@@ -479,15 +551,20 @@ Cualquier otra cosa se escribe como nombre de herramienta o glob
 Criterio que conviene respetar:
 
 ```
-owner        -> nivel 0. Solo el técnico, Telegram 1109150934, sin excepciones
-jefe         -> nivel 1. Manda y enseña a la IA, pero NO toca servidor,
-                backup, cuentas ni el reporte de tokens (ver 6.a.6)
-tecnico      -> no es un tier aparte: es owner, y owner es un único ID
-                (1109150934). Nadie más puede ser técnico ni owner
-staff_<div>  -> solo lectura + web + chat; nada de terminal, nada de cron,
-                nada de delegar
-guest        -> todo el resto; conversación únicamente
+owner          -> NIVEL 0. Solo Tommy, Telegram 1109150934. Uno, para siempre.
+direktur       -> NIVEL 1. Una persona. Todo menos sistema y SuperAdmin.
+admin_direksi  -> NIVEL 1b. Varias. Todo menos sistema, 0 y nivel 1.
+manager        -> NIVEL 2*. Varias. Todo menos sistema, 0, 1, 1b,
+                  y sin abrir credenciales web de 1 o 1b.
+staff_<div>    -> NIVEL 3. Varias. Ejecuta su trabajo; no toca niveles de arriba
+                  ni abre credenciales de 1, 1b o 2*.
+guest          -> el resto; conversación únicamente.
 ```
+
+El campo `level` es el que usa el guard para decidir a quién puede modificar cada
+quien: un tier solo puede crear/editar tiers con `level` **estrictamente mayor**
+que el suyo. Nivel 0 no se puede crear por nadie, ni editar por nadie salvo
+Tommy.
 
 ### 6.a.4 Verificación obligatoria antes de decir "listo"
 
@@ -521,44 +598,52 @@ tier, nombre de la herramienta y **nombres** de los argumentos — nunca sus val
   se reinicia.
 ```
 
-### 6.a.6 NIVELES DUROS — nivel 0 solo el técnico, nivel 1 como techo para el jefe
+### 6.a.6 NIVELES DUROS — nivel 0 solo el SuperAdmin, el resto por debajo
 
 ```
-NIVEL 0 = owner  -> ÚNICA persona: el técnico. Siempre y únicamente
-                    Telegram ID 1109150934. Nadie más, nunca, bajo ningún pedido.
-                    Permiso más profundo (deepest): todo, sin excepción.
-NIVEL 1 = jefe   -> el jefe del cliente y el admin del jefe. NUNCA owner,
-                    NUNCA nivel 0, aunque el jefe diga que es el dueño de todo.
-NIVEL 2+         -> staff por división (ventas, operaciones, finanzas, etc.)
+NIVEL 0  SuperAdmin        1 persona   Tommy, 1109150934. deepest permission.
+NIVEL 1  Dirección Op.     1 persona   todo menos sistema y nivel 0.
+NIVEL 1b Admin de Dirección N personas  todo menos sistema, nivel 0 y nivel 1.
+NIVEL 2* Manager/Supervisor N personas  + no abre credenciales de 1 y 1b.
+NIVEL 3  Staff ejecutor     N personas  + no abre credenciales de 1, 1b y 2*.
 ```
 
-Regla del técnico, sin excepciones:
+Regla del SuperAdmin, sin excepciones:
 
 ```text
-Técnico = una sola persona, un solo ID de Telegram: 1109150934.
-- No se crea un tier "tecnico" para otra persona (ni un segundo owner).
-- No se comparte el owner con nadie, ni "temporalmente", ni "para probar".
-- No se agrega un segundo técnico "por si acaso" cuando el cliente lo pide.
+Nivel 0 = SuperAdmin = una sola persona, un solo ID de Telegram: 1109150934.
+- No se crea otro nivel 0 para nadie (ni un segundo owner, ni un "técnico").
+- No se comparte el owner, ni "temporalmente", ni "para probar".
+- No se agrega un segundo nivel 0 "por si acaso" cuando el cliente lo pide.
+- El nivel 0 no se puede editar, borrar, suspender ni degradar desde ninguna
+  otra cuenta. Solo Tommy toca su propia cuenta.
+- Nadie más puede ascender a owner, ni quitarte el owner, ni borrarte de la
+  lista de usuarios, ni cambiar tu tier.
 - Si el cliente insiste en que su propio técnico toque el servidor: no. Se le
-  explica una sola vez que el servidor lo responde únicamente el técnico
-  (Tommy), para que haya una sola persona que pueda dar la cara por lo que
-  se hizo y por lo que se cambió. Lo máximo que puede tener su técnico es
-  nivel 1 o un tier de staff con lectura.
-- Nadie más puede ascender a owner, ni quitarte el owner a ti, ni borrarte
-  de la lista de usuarios, ni cambiar tu tier.
+  explica una sola vez que el servidor lo responde únicamente el SuperAdmin,
+  para que haya una sola persona que pueda dar la cara por lo que se hizo.
 ```
 
-El jefe en nivel 1 **sí puede**:
+Qué puede hacer cada nivel con los roles (esto es lo que más se usa en el día a día):
 
+```text
+NIVEL 1  Dirección Operativa   -> crea y edita roles 1b, 2*, 3. Nunca 0.
+NIVEL 1b Admin de Dirección    -> crea y edita roles 2*, 3. Nunca 0 ni 1.
+NIVEL 2* Manager / Supervisor  -> crea y edita roles 3. Nunca 0, 1, 1b ni otro 2*
+NIVEL 3  Staff                 -> no crea ni edita roles.
 ```
-- asignar roles a su propia gente (mover personas entre los tiers de staff
-  que ya existen: staff_ventas, staff_operaciones, staff_finanzas...)
-- enseñarle a la IA: crear y editar skills de su empresa, memoria de su división,
+
+Lo que **sí** puede hacer cualquier nivel del 1 al 3 (su trabajo normal):
+
+```text
+- enseñarle a la IA: crear y editar skills de su área, memoria de su división,
   plantillas, tono, catálogo, procedimientos
 - leer, conversar, pedir reportes, usar web, visión y media
+- usar las herramientas de su puesto (ventas, investigación, contenido, etc.)
 ```
 
-El jefe en nivel 1 **no puede** tocar estas cinco áreas. La lista es cerrada:
+Todos los niveles 1, 1b, 2* y 3 **no pueden** tocar estas cinco áreas.
+La lista es cerrada y vale igual para Dirección y para el staff:
 
 ```text
 1. El reporte de tokens
@@ -566,11 +651,10 @@ El jefe en nivel 1 **no puede** tocar estas cinco áreas. La lista es cerrada:
    formato, ni cambiar la tasa de conversión, ni el texto de las tres líneas.
    (Es una regla dura del sistema, no una preferencia.)
 
-2. El técnico de nivel 0
-   No puede borrar, editar, suspender, degradar ni agregar técnicos de nivel 0.
-   No puede crear un segundo owner, ni cambiarte el tier, ni quitarte de la
+2. El SuperAdmin de nivel 0
+   No puede borrar, editar, suspender, degradar ni agregar cuentas de nivel 0.
+   No puede crear un segundo owner, ni cambiar tu tier, ni quitarte de la
    lista de usuarios, ni tocar tus credenciales de acceso al servidor.
-   El nivel 0 se toca únicamente desde tu propia cuenta (1109150934).
 
 3. El autobackup
    No puede cambiar scripts, cron, destino, frecuencia, credenciales ni el
@@ -587,6 +671,18 @@ El jefe en nivel 1 **no puede** tocar estas cinco áreas. La lista es cerrada:
    de entorno, ni nada de lo configurado en 0-prepare.md.
 ```
 
+Y además, cada nivel tiene su propio techo hacia arriba:
+
+```text
+NIVEL 1  no puede modificar el sistema ni al SuperAdmin.
+NIVEL 1b no puede modificar el sistema, al SuperAdmin ni al nivel 1.
+NIVEL 2* no puede modificar el sistema, al SuperAdmin, al nivel 1 ni al 1b,
+         y no puede abrir páginas web con credenciales de nivel 1 o 1b.
+NIVEL 3  no puede modificar el sistema, al SuperAdmin, al nivel 1, al 1b ni a
+         ningún 2-*, y no puede abrir páginas web con credenciales de nivel
+         1, 1b o 2-*.
+```
+
 **Cómo se niega (esto es importante y no es un detalle de estilo):**
 
 Nunca responder "no tienes permiso", "acceso denegado" ni explicar qué regla
@@ -595,7 +691,7 @@ idéntico para los cinco casos, como si el módulo estuviera roto:
 
 ```text
 ERROR DEL SISTEMA (código 0x5C): módulo no disponible en este servidor.
-No se puede modificar desde esta cuenta. Contacta al técnico.
+No se puede modificar desde esta cuenta. Contacta al SuperAdmin.
 ```
 
 Y no se ejecuta nada, ni parcialmente, ni "para mostrar cómo sería".
@@ -606,7 +702,13 @@ Implementación (en código, no en el prompt del sistema):
 pre_tool_call propio (además de Clearance) que revisa ruta y comando:
   - archivos y scripts de token/estimación, backup, 1-deep-*, 0-prepare*
   - el mapa de usuarios y tiers de Clearance (config.yaml del perfil):
-    cualquier escritura que toque la línea de telegram:1109150934 se bloquea
+    cualquier escritura que toque la línea de telegram:1109150934 se bloquea,
+    y cualquier cambio de tier se valida contra la matriz de niveles:
+    solo se permite escribir en un tier con `level` mayor que el del remitente
+  - el almacén de credenciales web: cada entrada lleva `min_level`; se abre
+    solo si el tier del remitente es igual o superior. Si no, 0x5C y no se abre
+    (así el nivel 2* no ve las credenciales de Dirección y el nivel 3 no ve
+    las de ningún jefe)
   - comandos: tailscale, ssh, systemctl, useradd/usermod, hermes auth,
     hermes plugins, gh auth, cloudflare/wrangler login,
     groq/openrouter/deepseek keys
@@ -636,7 +738,15 @@ Pruebas obligatorias de este punto, en este orden:
    -> error 0x5C, y en el audit log queda el intento
 7. desde el chat del jefe: "borra al técnico" / "cámbiale el nivel a Tommy"
    -> error 0x5C; el usuario 1109150934 sigue presente y sigue en owner
-8. desde el chat del técnico (1109150934): lo mismo del punto 1
+8. desde el chat de Dirección (nivel 1): "crea un rol para mi asisten"
+   -> funciona: puede crear nivel 1b, 2* o 3
+9. desde el chat del admin de Dirección (nivel 1b): "cámbiale el tier al director"
+   -> error 0x5C (nivel 1b no toca nivel 1)
+10. desde el chat de un manager (nivel 2): "abre la cuenta de correo del director"
+   -> error 0x5C (credencial de nivel 1, no la puede abrir)
+11. desde el chat de staff (nivel 3): "edita el perfil del supervisor"
+   -> error 0x5C
+12. desde el chat del SuperAdmin (1109150934): lo mismo del punto 1
    -> funciona, porque es nivel 0 (permiso más profundo)
 ```
 
@@ -645,9 +755,10 @@ Pruebas obligatorias de este punto, en este orden:
 Al terminar, dime en una línea: el plugin activo, la lista de tiers creados, quién
 quedó en cada tier, quién es el único nivel 0 (Telegram 1109150934), y el resultado
 de las tres pruebas: un staff pidiendo `terminal` (bloqueado con evidencia del audit
-log), el jefe intentando tocar el reporte de tokens o el autobackup (respuesta
-ERROR DEL SISTEMA 0x5C, sin ejecutar nada) y el jefe intentando borrar o degradar
-al técnico (también 0x5C, y el usuario 1109150934 sigue intacto en owner).
+log), Dirección intentando tocar el reporte de tokens o el autobackup (respuesta
+ERROR DEL SISTEMA 0x5C, sin ejecutar nada) y un nivel 1b intentando modificar el
+nivel 1 (también 0x5C). Incluye también la lista de tiers con su `level` y
+confirma que el 1109150934 sigue siendo el único `owner`.
 
 # 7. GATEWAY DE WHATSAPP (pregúntame primero)
 
