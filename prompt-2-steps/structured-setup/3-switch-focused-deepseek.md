@@ -385,6 +385,79 @@ Si digo que sí:
 
 Si digo que no, déjalo como está y no vuelvas a preguntar en esta sesión.
 
+## 4.a TTS GRATIS (texto + nota de voz) — OBLIGATORIO
+_(añadido 10 Des 2026 · 16.50 WIB)_
+
+Cada respuesta se entrega **primero en texto y luego en voz**. Motivo: el usuario a
+veces no quiere leer; si la respuesta llega también como nota de voz, puede oírla
+completa sin abrir nada.
+
+**Motor y voz (gratis, sin API key):**
+
+```
+motor      : Microsoft Edge TTS (edge-tts) — gratis, sin cuenta ni token
+voz        : id-ID-ArdiNeural   (voz masculina indonesia "Ardi")
+idioma     : id-ID
+velocidad  : -5%   (edge-tts --rate=-5%) — tempo natural, no lento
+formato    : nota de voz nativa de Telegram (burbuja de audio, no archivo)
+```
+
+Configuración en `config.yaml`:
+
+```yaml
+tts:
+  provider: edge
+  edge:
+    voice: id-ID-ArdiNeural
+    rate: "-5%"
+```
+
+Si `edge-tts` no está instalado: `pip install edge-tts` dentro del venv de Hermes.
+Comprueba la voz antes de prometer nada:
+
+```bash
+edge-tts --list-voices | grep id-ID
+edge-tts --voice id-ID-ArdiNeural --rate=-5% --text "Halo, ini uji suara." --write-media /tmp/uji.mp3
+```
+
+**Estructura obligatoria de la respuesta hablada (deductiva):**
+
+```
+1. Primero el INTI: una o dos frases con la conclusión o el resultado.
+2. Aviso de detalle: "kalau mau penjelasan lengkapnya, aku lanjutkan ya" /
+   "si quieres, te explico el detalle completo".
+3. Después el desarrollo completo: TODO lo que está escrito, sin recortar,
+   por largo que sea.
+```
+
+**Regla de términos técnicos — NO se leen en voz alta:**
+
+```
+NO leer : rutas de archivo (/home/..., /var/..., ~/.hermes/...), URLs
+          (https://..., sites.google.com/view/...), nombres de comando,
+          tokens, IDs largos, nombres de archivo con extensión, hashes.
+SÍ decir: "lokasi filenya sudah aku tulis di chat di atas"
+          "link situsnya ada di chat yang di atas"
+          "perintahnya aku tulis di chat, biar tidak salah dengar"
+
+Todo lo demás SÍ se lee completo: números de precio, fechas, nombres,
+explicaciones, advertencias, pasos.
+```
+
+Razón: si el TTS deletrea una URL o una ruta, la nota de voz se vuelve inservible
+y el usuario tiene que volver al texto igual. El texto ya está ahí; la voz es para
+el contenido, no para los identificadores.
+
+**Verificación antes de decir que está listo:**
+
+```
+- Enviar una respuesta de prueba que contenga una URL y una ruta de archivo.
+- Comprobar en la nota de voz que la URL NO se deletrea y que en su lugar se
+  dice "sudah aku tulis di chat di atas".
+- Comprobar que la velocidad suena natural (no robótica, no arrastrada).
+- Comprobar que la burbuja de audio llega como nota de voz (no como documento).
+```
+
 # 5. SESIÓN DE GOOGLE CON LA CUENTA NUEVA (pregúntame primero)
 
 "¿Quieres que iniciemos sesión en Google con la cuenta nueva, a través del Remote View? (Y/n)"
