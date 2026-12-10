@@ -68,6 +68,11 @@ berhenti di tengah.
                      → untuk model DeepSeek (dipakai di langkah 3)
 [ ] Focused DeepSeek → sub-akun/API key terpisah di OpenRouter
                      (dibuat sekarang, tapi TIDAK dipakai di langkah 0)
+[ ] Efficient Claude Opus 75 → API key Anthropic (platform.claude.com)
+                     + Fast Mode SUDAH di-dash-enable di akun itu
+                     (dibuat sekarang, TIDAK dipakai di langkah 0)
+                     fast mode = output jauh lebih cepat, dipakai untuk
+                     pekerjaan yang butuh jawaban segera (lihat catatan bawah)
 [ ] Cloudflare     → akun baru (bukan akun pribadi bos, kalau ini server klien)
                      + Account API Token (akses penuh untuk akun itu)
                      + catat ACCOUNT ID
@@ -78,6 +83,35 @@ berhenti di tengah.
 > **Jangan tertukar:** langkah 0 memakai **OpenRouter DeepSeek (akun "tron")**.
 > **Focused DeepSeek tidak dipakai di langkah 0** — sub-akun itu disiapkan
 > sekarang supaya siap kalau nanti diperlukan, bukan untuk dipasang hari ini.
+
+**Efficient Claude Opus 75 — kenapa disiapkan di hari yang sama**
+
+```
+akun        : Anthropic, API key dari platform.claude.com
+status      : Fast Mode SUDAH di-dash-enable di akun itu (bukan di server)
+arti        : permintaan model ini dilayani dengan mode cepat — output
+              lebih cepat, cocok untuk pekerjaan yang ditunggu orang
+              (jawaban chat, ringkasan cepat, keputusan harian)
+kapasitas   : "75" = batas pemakaian/kredit akun, jangan dianggap nama model
+dipakai     : TIDAK di langkah 0. Disiapkan sekarang supaya pada langkah 3
+              tinggal dipilih, tanpa membuat akun baru di tengah jalan.
+cache       : untuk model Anthropic, prompt caching WAJIB aktif dan
+              TTL-nya 1 jam (lihat 3-switch poin 4.b) — tanpa itu biaya
+              percakapan panjang membengkak dan Fast Mode tidak terasa.
+```
+
+Kenapa dibuat sekarang dan bukan nanti:
+
+```
+- Verifikasi akun Anthropic (email, kartu, izin Fast Mode) tidak selalu
+  langsung disetujui; menunggu di tengah langkah 3 membuat sesi terhenti.
+- Kunci API Anthropic dipakai di langkah 3 untuk mengaktifkan cache hit.
+  Kalau belum ada, installer akan memakai model lain dan aturan cache
+  tidak bisa diverifikasi.
+- Satu hari pembuatan akun = satu catatan kredensial, lebih mudah diaudit
+  dan dihapus kalau klien berhenti.
+```
+
 
 ### A.2.1 Cloudflare — akun + Account API Token (wajib, jangan dilewati)
 
@@ -325,6 +359,7 @@ a. [ ] Gmail + akun lainnya (termasuk Cloudflare + Account API Token, lihat A.2.
        + Groq
        + OpenRouter (akun "tron")
        + sub-akun focused-deepseek
+       + Anthropic: Efficient Claude Opus 75 (Fast Mode sudah di-dash-enable)
        → semua kredensial dicatat di luar repo
 
 b. [ ] Ubuntu Server 24.04 LTS terpasang
@@ -342,6 +377,8 @@ e. [ ] Ganti zona waktu ke Jakarta
 
 f. [ ] Hermes terpasang + model OpenRouter DeepSeek
        catatan: pakai OpenRouter DeepSeek, BUKAN Focused DeepSeek
+       catatan: Efficient Claude Opus 75 hanya disiapkan (akun + key),
+                belum dipasang sebagai model di langkah 0
 ```
 
 ### Rincian
@@ -352,6 +389,11 @@ f. [ ] Hermes terpasang + model OpenRouter DeepSeek
 [ ] Akun Groq + API key sudah ada (untuk STT bahasa "id")
 [ ] Akun OpenRouter "tron" + API key sudah ada
 [ ] Sub-akun focused-deepseek sudah dibuat (belum dipasang)
+[ ] Akun Anthropic sudah dibuat + API key dari platform.claude.com
+[ ] Efficient Claude Opus 75 aktif di akun (Fast Mode sudah di-dash-enable)
+[ ] Batas/kredit akun Anthropic dicatat (angka "75" pada nama = kapasitas)
+[ ] Key Anthropic diuji: satu panggilan model berhasil, bukan 401/403
+[ ] Prompt caching Anthropic disiapkan (cache_control + ttl 1h di 3-switch 4.b)
 [ ] Akun Cloudflare sudah dibuat (akun klien, bukan akun bos)
 [ ] Account ID Cloudflare sudah dicatat
 [ ] Account API Token Cloudflare sudah dibuat + izin A.2.1 dicentang

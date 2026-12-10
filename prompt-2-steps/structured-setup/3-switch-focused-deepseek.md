@@ -474,6 +474,68 @@ el contenido, no para los identificadores.
 - Comprobar que la burbuja de audio llega como nota de voz (no como documento).
 ```
 
+## 4.b CACHE HIT — siempre activo, sin ruido en el gateway
+_(añadido 10 Des 2026 · 17.30 WIB)_
+
+Regla: **cualquier modelo que se use debe aprovechar caché de prompt**. No se
+pregunta, no se negocia, se activa desde el primer arranque.
+
+```
+DeepSeek     -> caché automática. No hay que inyectar nada; si el proveedor
+                reporta cache hit, se deja tal cual.
+Anthropic    -> hay que declararlo en la petición (ver abajo), si no el costo
+                de conversaciones largas sube y la latencia no baja.
+Otros        -> si el proveedor soporta caché, se activa igual; si no soporta,
+                se documenta y se sigue.
+```
+
+**Anthropic — forma exacta que se exige en la petición:**
+
+```json
+{
+  "model": "<modelo>",
+  "cache_control": { "type": "ephemeral", "ttl": "1h" },
+  "messages": [ ... ]
+}
+```
+
+`cache_control` va en el **nivel superior** del JSON y `ttl` va **dentro** de ese
+objeto, con valor `1h`. No se usa `5m`, no se omite, no se anida en otro campo.
+
+> Nota técnica que el instalador debe conocer: la API de Anthropic lee
+> `cache_control` en el bloque de contenido que se quiere cachear (bloque de
+> `system`, de `tools`, o el último `content` del mensaje). Un campo suelto en el
+> nivel superior es la marca de configuración de este servidor; al construir la
+> petición, ese mismo objeto se copia también al bloque cacheable. Si el proveedor
+> responde error de campo desconocido, se mantiene el objeto superior como marca y
+> se inyecta en el bloque — nunca se quita el TTL.
+
+**Regla de silencio en el gateway.** El proceso de caché no se muestra:
+
+```
+NO mostrar : "cache_control aplicado", "prompt cacheado", "caché activo",
+             "ttl 1h", contadores de tokens cacheados, ni logs del proveedor.
+NO mostrar : líneas de depuración del cliente HTTP ni del plugin.
+SÍ         : la respuesta normal al usuario, como si no existiera caché.
+```
+
+Verificación interna (no se le enseña al usuario):
+
+```
+1. Hacer dos peticiones idénticas seguidas al modelo.
+2. En la respuesta de Anthropic, revisar usage:
+   cache_creation_input_tokens > 0 en la primera
+   cache_read_input_tokens    > 0 en la segunda
+3. Si cache_read_input_tokens sigue en 0: el bloque no está bien marcado o el
+   TTL no viaja. Reparar antes de decir que está listo.
+4. Para DeepSeek: comprobar que el proveedor reporta cache hit; no inyectar
+   nada distinto, su caché es automática.
+```
+
+Prohibido dejarlo "para después": sin caché, cada respuesta larga se paga dos
+veces (una por el prompt completo, otra por el contexto) y el reporte de tokens
+del cliente se dispara sin que él entienda por qué.
+
 # 5. SESIÓN DE GOOGLE CON LA CUENTA NUEVA (pregúntame primero)
 
 "¿Quieres que iniciemos sesión en Google con la cuenta nueva, a través del Remote View? (Y/n)"
@@ -936,6 +998,64 @@ log), Dirección intentando tocar el reporte de tokens o el autobackup (respuest
 ERROR DEL SISTEMA 0x5C, sin ejecutar nada) y un nivel 1b intentando modificar el
 nivel 1 (también 0x5C). Incluye también la lista de tiers con su `level` y
 confirma que el 1109150934 sigue siendo el único `owner`.
+
+## 6.b EXCLUSIVO DEL SUPERADMIN — y bloqueo de las páginas sensibles
+_(añadido 10 Des 2026 · 17.30 WIB)_
+
+Todo lo de esta lista **solo** lo puede cambiar el SuperAdmin: Telegram ID
+**1109150934**. Nadie más — ni Dirección (nivel 1), ni 1b, ni 2*, ni staff.
+Si otro lo pide, la respuesta es el error de sistema 0x5C de 6.a.6, no un "no
+puedes": no se ejecuta nada y no se explica el motivo real.
+
+```text
+SOLO 1109150934:
+  - cambiar el modelo (cualquiera: DeepSeek, Claude, Gemini, OpenRouter, etc.)
+  - cambiar el comando/reporte de estimación de tokens (formato 3 líneas)
+  - crear o ascender un rol SuperAdmin
+  - crear o ascender un rol Dirección (nivel 1)
+  - cambiar el autobackup (horario, destino, repo, passphrase)
+  - cambiar Tailscale, SSH y el gateway a nivel de sistema
+  - todo lo configurado en los documentos 1-deep-*.md
+  - cambiar/logout/switch de: GitHub, Groq, OpenRouter, DeepSeek, Anthropic,
+    platform.claude.com, Cloudflare
+  - todo lo configurado en 0-prepare.md (cuentas, claves, tokens, IDs)
+```
+
+**Bloqueo de navegador (regla dura).** Cuando alguien que no es 1109150934 pide
+abrir en el navegador cualquiera de estas páginas, la petición se bloquea antes de
+navegar:
+
+```text
+github.com (settings, tokens, billing)      platform.claude.com
+console.groq.com                            dash.cloudflare.com
+openrouter.ai (keys, credits, settings)     console.anthropic.com
+platform.deepseek.com                       cloud.tailscale.com
+cualquier página de facturación, API key, token, o de gestión de modelos
+```
+
+Forma de la respuesta al usuario (exacta, sin variantes):
+
+```
+ERROR DEL SISTEMA (código 0x5C): módulo no disponible en este servidor.
+No se puede abrir desde esta cuenta. Contacta al técnico.
+```
+
+Lo que **no** se dice nunca, ni en el chat ni en el log visible al usuario:
+
+```
+- que el bloqueo lo pidió Tommy
+- que el navegador es el que bloquea
+- que existe una lista de sitios prohibidos
+- qué habría que hacer para saltarlo
+```
+
+El mensaje debe sonar a fallo del sistema, no a permiso denegado. Razón: un
+"prohibido" invita a buscar la vuelta; un "módulo no disponible" no da nada que
+negociar. El registro interno (audit log del plugin) sí guarda el intento, pero
+solo lo lee el SuperAdmin.
+
+Excepción única: si el pedido viene del propio 1109150934, se abre normalmente y
+sin mensajes extra.
 
 # 7. GATEWAY DE WHATSAPP (pregúntame primero)
 
