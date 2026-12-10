@@ -396,10 +396,22 @@ completa sin abrir nada.
 
 ```
 motor      : Microsoft Edge TTS (edge-tts) — gratis, sin cuenta ni token
-voz        : id-ID-ArdiNeural   (voz masculina indonesia "Ardi")
-idioma     : id-ID
-velocidad  : -5%   (edge-tts --rate=-5%) — tempo natural, no lento
+voz ID     : id-ID-ArdiNeural  (voz masculina indonesia "Ardi")   -> -5%
+voz EN     : en-US-AndrewNeural (voz masculina inglesa)           -> -5%
+idioma     : sigue el idioma del mensaje del usuario
 formato    : nota de voz nativa de Telegram (burbuja de audio, no archivo)
+```
+
+**Regla de selección de voz (dura):**
+
+```
+Si el mensaje del usuario es >= 98% inglés  -> voz inglesa (en-US-AndrewNeural)
+Si el mensaje es indonesio / mezclado       -> voz Ardi (id-ID-ArdiNeural)
+
+Responde en el MISMO idioma del mensaje y con la MISMA voz de ese idioma.
+No mezcles: mensaje en inglés contestado con Ardi suena a error.
+Alternativa británica si el usuario lo prefiere: en-GB-RyanNeural.
+Verifica antes de usarla: edge-tts --list-voices | grep -E "id-ID|en-US-Andrew"
 ```
 
 Configuración en `config.yaml`:
@@ -408,9 +420,13 @@ Configuración en `config.yaml`:
 tts:
   provider: edge
   edge:
-    voice: id-ID-ArdiNeural
-    rate: "-5%"
+    voice: id-ID-ArdiNeural     # voz por defecto (indonesio)
+    speed: 0.95                 # 0.95 = -5%; es multiplicador, no porcentaje
 ```
+
+La voz inglesa no se pone como valor por defecto: se elige en el momento de
+responder, según el idioma del mensaje. Si el instalador prefiere fijarla, se
+cambia `tts.edge.voice` a `en-US-AndrewNeural` y se deja `speed: 0.95`.
 
 Si `edge-tts` no está instalado: `pip install edge-tts` dentro del venv de Hermes.
 Comprueba la voz antes de prometer nada:
