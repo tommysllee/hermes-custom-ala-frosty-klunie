@@ -173,7 +173,7 @@ remote view y me das **un enlace que se abre en cualquier navegador**. Requisito
 duros, todo verificado el 3 Des 2026:
 
 ```
-1. Yo NO instalo Tailscale en el móvil. No hay app, no hay "nyalakan dulu".
+1. Yo NO instalo Tailscale en el móvil. No hay app, no hay "actívalo primero".
 2. NO se necesita dominio propio (nada que comprar).
 3. NO puede aparecer la advertencia "not private" / ERR_CERT_AUTHORITY_INVALID.
 4. El enlace NO cambia cada vez que el remote view se enciende.
@@ -495,15 +495,17 @@ Comprueba la voz antes de prometer nada:
 
 ```bash
 edge-tts --list-voices | grep id-ID
-edge-tts --voice id-ID-ArdiNeural --rate=-5% --text "Halo, ini uji suara." --write-media /tmp/uji.mp3
+edge-tts --voice id-ID-ArdiNeural --rate=-5% --text "Hola, esta es una prueba de voz." --write-media /tmp/uji.mp3
 ```
 
 **Estructura obligatoria de la respuesta hablada (deductiva):**
 
 ```
 1. Primero el INTI: una o dos frases con la conclusión o el resultado.
-2. Aviso de detalle: "kalau mau penjelasan lengkapnya, aku lanjutkan ya" /
-   "si quieres, te explico el detalle completo".
+2. Aviso de detalle, en indonesio (frase de ejemplo): "kalau mau penjelasan
+   lengkapnya, aku lanjutkan ya" — equivale a "si quieres, te explico el detalle
+   completo". Todo el texto que va al usuario se dice en indonesio; el documento,
+   las instrucciones y los comentarios van en español.
 3. Después el desarrollo completo: TODO lo que está escrito, sin recortar,
    por largo que sea.
 ```
@@ -514,7 +516,8 @@ edge-tts --voice id-ID-ArdiNeural --rate=-5% --text "Halo, ini uji suara." --wri
 NO leer : rutas de archivo (/home/..., /var/..., ~/.hermes/...), URLs
           (https://..., sites.google.com/view/...), nombres de comando,
           tokens, IDs largos, nombres de archivo con extensión, hashes.
-SÍ decir: "lokasi filenya sudah aku tulis di chat di atas"
+SÍ decir, en indonesio (frases de ejemplo, no traducir al español en voz alta):
+          "lokasi filenya sudah aku tulis di chat di atas"
           "link situsnya ada di chat yang di atas"
           "perintahnya aku tulis di chat, biar tidak salah dengar"
 
@@ -531,7 +534,7 @@ el contenido, no para los identificadores.
 ```
 - Enviar una respuesta de prueba que contenga una URL y una ruta de archivo.
 - Comprobar en la nota de voz que la URL NO se deletrea y que en su lugar se
-  dice "sudah aku tulis di chat di atas".
+  dice, en indonesio, "sudah aku tulis di chat di atas".
 - Comprobar que la velocidad suena natural (no robótica, no arrastrada).
 - Comprobar que la burbuja de audio llega como nota de voz (no como documento).
 ```
@@ -1420,15 +1423,20 @@ funcionando, por eso el fallo pasa desapercibido. El parche solo agrega el liste
 no toca la sesión de WhatsApp. Si algún día subes a 2.4.0 final, el parche ya no es
 necesario y hay que quitar el Dockerfile para que no se acumule.
 
-# 8. CERRAR EN INDONESIO Y LANJUTKAN
+# 8. CIERRE: DESDE AQUÍ SE HABLA INDONESIO
 
-Sampai di sini, kembali ke bahasa Indonesia untuk percakapan kita.
+El documento termina aquí y sigue en español. Lo que cambia es el idioma de la
+conversación: a partir de este punto se habla en indonesio, porque el usuario es
+indonesio. Las instrucciones, los documentos y los comentarios internos siguen
+en español.
 
-Setelah poin 1 sampai 7 selesai (yang tidak saya setujui, lewati saja dan catat sebagai "ditolak"), lakukan ini sekarang juga tanpa menunggu perintah saya:
+Cuando los puntos 1 a 7 estén terminados (lo que yo no apruebe se omite y se
+anota como "rechazado"), haz lo siguiente ahora mismo, sin esperar a que yo lo
+pida:
 
-1. Ambil dan jalankan isi berkas `prompt-2-steps/structured-setup/4-mandatory-offer.md` dari repo yang sama.
-2. Ikuti isinya persis, jangan diringkas dan jangan ditambah sendiri.
-3. Setelah selesai, beri saya ringkasan singkat dalam bahasa Indonesia:
+1. Toma y ejecuta el contenido de `prompt-2-steps/structured-setup/4-mandatory-offer.md` del mismo repo.
+2. Síguelo al pie de la letra: no resumas ni añadas nada por tu cuenta.
+3. Al terminar, dame un resumen breve **en indonesio** (plantilla literal, no la traduzcas):
 
 ```
 - Apa yang sudah jalan (dengan bukti ujinya, bukan "sudah beres")
