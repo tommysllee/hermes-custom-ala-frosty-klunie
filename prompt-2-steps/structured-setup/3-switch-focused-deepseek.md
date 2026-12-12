@@ -180,6 +180,21 @@ duros, todo verificado el 3 Des 2026:
 5. Debo llegar a ver la pantalla de verdad (no quedarme en el botón Connect).
 ```
 
+> **REGLA PATENTE (no se pregunta, no se negocia).** Si yo o mi esposa pedimos
+> "remote view", la respuesta es SIEMPRE un enlace `pages.dev`. Nunca la IP de
+> Tailscale, nunca "primero enciende Tailscale", nunca una URL `trycloudflare`.
+> El agente es quien enciende lo que haga falta; el usuario solo abre el enlace
+> y lo guarda en marcadores.
+
+```
+Tommy    https://rv-view-tommy.pages.dev/<GERBANG>/vnc.html          (6080)
+Kluncum  https://rv-view-kluncum.pages.dev/<GERBANG-KLUNCUM>/vnc.html (6081)
+```
+
+Los dos enlaces son permanentes: no cambian al reiniciar el túnel, al reiniciar
+el servidor ni al mover el servidor de sitio. Si un enlace deja de responder, es
+un fallo que el agente debe reparar — no algo que el usuario deba entender.
+
 ## 3.0 Arquitectura que hay que usar (no inventes otra)
 
 ```
@@ -216,10 +231,55 @@ de improvisar. Reglas de ejecución:
   Sin eso, el proceso muere cuando termina la sesión de terminal y el noVNC se
   queda colgado en "Connecting" (ya pasó el 3 Des 2026).
 - Espera a que `ss -ltn | grep 5909` responda antes de decir que está listo.
-- websockify va a la IP de Tailscale (`http://<IP-tailscale>:6080`) o a
-  `127.0.0.1:6080`; nunca a `localhost` si el bind es de la IP de Tailscale.
-- Después de arrancar el túnel, registra la URL obtenida en la KV (`origin`).
-  Si no se registra, el enlace fijo devuelve error.
+- websockify debe escuchar en `0.0.0.0` (o `127.0.0.1`), NUNCA solo en la IP de
+  Tailscale: cloudflared entra por `http://127.0.0.1:<puerto>`, y si el bind es
+  la IP de Tailscale el túnel responde 502 aunque la pantalla esté viva.
+- El túnel y el registro en KV son **automáticos** (§3.1b). No los arranques a
+  mano y no los apagues al terminar la tarea: el enlace debe seguir en pie.
+
+## 3.1b Túnel permanente: systemd + KV automático
+_(añadido 11 Des 2026 · 22.10 WIB — probado reiniciando el túnel de verdad)_
+
+Así se garantiza que el enlace no cambie nunca y no haya que tocar nada a mano:
+
+```
+~/.hermes/remote-view/tunnel_sync.sh <puerto> <clave-KV>
+        arranca cloudflared, lee la URL aleatoria y la escribe en Cloudflare KV
+        (clave `origin` para 6080, `origin-kluncum` para 6081)
+
+~/.config/systemd/user/rv-tunnel-tommy.service      6080 -> origin
+~/.config/systemd/user/rv-tunnel-kluncum.service    6081 -> origin-kluncum
+        enabled + Restart=always
+```
+
+```bash
+systemctl --user is-enabled rv-tunnel-tommy rv-tunnel-kluncum   # debe: enabled
+systemctl --user is-active  rv-tunnel-tommy rv-tunnel-kluncum   # debe: active
+loginctl show-user "$USER" | grep Linger                        # debe: Linger=yes
+```
+
+Con `Linger=yes` los dos túneles vuelven solos después de un reinicio o de mover
+el servidor, sin que nadie inicie sesión. Lo único manual que queda es la
+pantalla (`remote-view.sh start`), porque su unidad está desactivada a propósito.
+
+Dos trampas que ya costaron tiempo:
+
+```
+1. El token OAuth de wrangler NO sirve como "Authorization: Bearer" a la API de
+   KV (responde 401). Escribe la KV con `npx wrangler kv key put ... --remote`.
+2. El túnel NO se apaga al terminar la tarea. Si se apaga, el enlace vuelve a
+   530/1016 y el usuario cree que el sistema está roto. Apaga solo la pantalla.
+```
+
+Prueba de que el enlace es de verdad permanente (hazla una vez por instalación):
+
+```bash
+systemctl --user restart rv-tunnel-tommy rv-tunnel-kluncum   # URL del túnel cambia
+sleep 45
+curl -s -o /dev/null -w "%{http_code}\n" "https://<host>.pages.dev/<GERBANG>/vnc.html"
+# 200 con el MISMO enlace de antes -> correcto
+```
+
 
 ## 3.2 Resolución de pantalla
 
@@ -333,8 +393,9 @@ Google / Gemini / Flow        -> la sesión del perfil se cierra por inactividad
    falla, repáralo en el acto: `wrangler login --browser=false`, abre la URL en
    el navegador del remote view, pulsa la cuenta y luego "Authorize". El éxito
    se reconoce por la línea `Successfully logged in.`
-4. Vuelve a registrar la URL del túnel en la KV después de cada arranque. Sin
-   ese registro el enlace fijo sigue dando 530 aunque el túnel esté vivo.
+4. El registro de la URL del túnel en la KV ya es automático (§3.1b): lo hace
+   `rv-tunnel-*` en cada arranque. Lo que sí debes verificar es que siga siendo
+   así — si el túnel se reinicia y el enlace devuelve 530, el registro falló.
 5. Deja constancia en un log: fecha, hora WIB, si se abrió o se saltó, y el
    estado del token.
 ```
@@ -354,6 +415,7 @@ al usuario que haga estos clics. Es tarea del agente.
 
 ```
 NO decir: "instala Tailscale", "activa la VPN", "usa este túnel de Cloudflare"
+NO dar:   http://<IP-tailscale>:6080/vnc.html  (esa es la vía vieja)
 NO dar:   URL de trycloudflare (cambia en cada arranque)
 NO dar:   URL de workers.dev (muchos móviles muestran advertencia de certificado)
 SÍ dar:   https://<hostname>.pages.dev/<GERBANG>/vnc.html + contraseña
