@@ -185,6 +185,13 @@ duros, todo verificado el 3 Des 2026:
 > Tailscale, nunca "primero enciende Tailscale", nunca una URL `trycloudflare`.
 > El agente es quien enciende lo que haga falta; el usuario solo abre el enlace
 > y lo guarda en marcadores.
+>
+> **REGLA PATENTE Nº 2 — EL NAVEGADOR ES SIEMPRE CAMOUFOX.** Cuando se pide
+> remote view, el navegador que se abre es **Camoufox** (Firefox endurecido
+> anti-bot), ni más ni menos. **PROHIBIDO** usar Chrome, Chromium, Chrome for
+> Testing, Playwright Chromium o Firefox normal. Chrome ya NO existe en el
+> servidor (eliminado el 14 Des 2026); Camoufox es el único navegador.
+> Si el agente intenta otra cosa, está rompiendo esta regla.
 
 ```
 Tommy    https://rv-view-tommy.pages.dev/<GERBANG>/vnc.html          (6080)
@@ -219,9 +226,15 @@ túnel      -> gratis y sin cuenta, pero su URL cambia en cada arranque; por eso
 ## 3.1 Al encender
 
 ```bash
-~/.hermes/remote-view/rv-cloud.sh start camoufox https://www.google.com
+# PERINTAH PATEN — navegador Camoufox + enlace pages.dev
+~/.hermes/remote-view/remote-view.sh start camoufox https://www.google.com
 ~/.hermes/remote-view/rv-cloud.sh url      # enlace fijo que le doy al usuario
 ```
+
+No cambies `camoufox` por otro nombre. `start chrome` o `start firefox` están
+prohibidos: Chrome fue eliminado y Firefox normal no es el navegador de este
+sistema. El perfil con la sesión del usuario es
+`~/.hermes/remote-view/browser-profile/camoufox`.
 
 La skill completa (con el código del Worker y de la Pages Function) está en
 `remote-view-cloudflare`; si no existe todavía, créala siguiendo ese documento antes
@@ -280,6 +293,25 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://<host>.pages.dev/<GERBANG>/vnc
 # 200 con el MISMO enlace de antes -> correcto
 ```
 
+
+## 3.1c Navegador obligatorio: Camoufox (no Chrome, no Chromium, no Firefox normal)
+
+```
+Camoufox  = Firefox endurecido anti-bot, el ÚNICO navegador de este sistema
+            perfil: ~/.hermes/remote-view/browser-profile/camoufox
+            control: WebDriver BiDi en ws://127.0.0.1:9222/session
+PROHIBIDO = Chrome, Chromium, Chrome for Testing, Playwright Chromium, Firefox normal
+```
+
+- Chrome/Chromium YA NO ESTÁ INSTALADO (borrado el 14 Des 2026 a propósito).
+  Si un documento viejo o una skill pide Chrome, ignóralo y usa Camoufox.
+- El protocolo de control es **BiDi** (`ws://127.0.0.1:9222/session`), no CDP.
+  Los scripts viejos que hablaban CDP pasan por `cdp_bridge.py` (puerto 9225 HTTP
+  / 9226 WS) que traduce a BiDi.
+- La sesión de login (Google, Facebook, Sun Life, umat, etc.) vive en el perfil
+  de Camoufox. No lo borres, no lo recrees y no lo cambies por otro perfil.
+- Remote view para la esposa: `remote-view-kluncum.sh`, perfil
+  `browser-profile/camoufox-kluncum`, puerto 6081, enlace pages.dev propio.
 
 ## 3.2 Resolución de pantalla
 
@@ -417,8 +449,11 @@ al usuario que haga estos clics. Es tarea del agente.
 NO decir: "instala Tailscale", "activa la VPN", "usa este túnel de Cloudflare"
 NO dar:   http://<IP-tailscale>:6080/vnc.html  (esa es la vía vieja)
 NO dar:   URL de trycloudflare (cambia en cada arranque)
+NO usar:  Chrome, Chromium, Firefox normal — el navegador es SIEMPRE Camoufox
+NO decir: "uso Chrome esta vez" (Chrome ya no existe; la regla no admite excepción)
 NO dar:   URL de workers.dev (muchos móviles muestran advertencia de certificado)
 SÍ dar:   https://<hostname>.pages.dev/<GERBANG>/vnc.html + contraseña
+SÍ usar:  Camoufox (`remote-view.sh start camoufox ...`), protocolo BiDi
 ```
 
 **3.a Generar imágenes con Gemini (web, sesión ya iniciada)**
