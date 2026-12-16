@@ -313,6 +313,63 @@ PROHIBIDO = Chrome, Chromium, Chrome for Testing, Playwright Chromium, Firefox n
 - Remote view para la esposa: `remote-view-kluncum.sh`, perfil
   `browser-profile/camoufox-kluncum`, puerto 6081, enlace pages.dev propio.
 
+## 3.1d Higiene de la sesión BiDi (OBLIGATORIO)
+
+Camoufox (Firefox) acepta **UNA sola sesión BiDi por instancia**. Si un script
+muere sin cerrar la sesión, queda una sesión fantasma y TODOS los comandos
+siguientes fallan con `Maximum number of active sessions` / `session not
+created` hasta reiniciar el navegador. Esto NO es un fallo de Camoufox: es la
+limpieza de la sesión, y se resuelve de dos maneras que este sistema ya tiene.
+
+**Regla para cualquier script que use BiDi**
+
+```python
+try:
+    ... # session.new, comandos...
+finally:
+    await cmd("session.end", {"session": sid})   # SIEMPRE, aunque haya error
+    await ws.close()
+```
+
+Además, cada comando debe tener timeout propio (`asyncio.wait_for(..., 45)`),
+porque esperar `wait: "complete"` en un sitio pesado (Shopee) lo deja colgado.
+`bidi_cmd.py` y `bidi_tab.py` ya lo hacen.
+
+**Periódico: orden de limpieza automatizada**
+
+```bash
+# revisar el estado (solo informa):
+~/.hermes/hermes-agent/venv/bin/python ~/.hermes/scripts/bidi_rapi.py --port 9222
+
+# limpiar si hace falta (lo que corre el cron cada 15 minutos):
+~/.hermes/hermes-agent/venv/bin/python ~/.hermes/scripts/bidi_rapi.py --port 9222 --auto
+~/.hermes/hermes-agent/venv/bin/python ~/.hermes/scripts/bidi_rapi.py --port 9223 --auto
+```
+
+Qué hace `bidi_rapi.py`:
+
+```
+1. intenta session.new (timeout 8 s)
+     -> lo consigue : hace session.end y termina (sano, no toca nada)
+     -> lo rechaza  : hay sesión fantasma
+2. si hay sesión fantasma, cuenta conexiones TCP activas al puerto
+     -> hay conexión  = un script la está usando -> NO toca nada
+     -> no hay conexión = sesión huérfana -> reinicia SOLO la instancia de
+        ese puerto (9222 de Tommy, 9223 de la esposa)
+3. reinicia con el MISMO display y el MISMO perfil (cookies/login intactos);
+   solo lo hace si el Xvfb de ese display está vivo
+```
+
+Cron ya instalado (crontab del usuario):
+
+```
+*/15 * * * *  python bidi_rapi.py --port 9222 --auto >> ~/.hermes/logs/bidi_rapi.log 2>&1
+*/15 * * * *  python bidi_rapi.py --port 9223 --auto >> ~/.hermes/logs/bidi_rapi.log 2>&1
+```
+
+(Sale del cron solo escribe cuando actúa o cuando algo va mal; si está sano, no
+escribe nada.) Log: `~/.hermes/logs/bidi_rapi.log`.
+
 ## 3.2 Resolución de pantalla
 
 - Usa una resolución **alta y vertical** (más alto que ancho), tipo 1080×1920 o
