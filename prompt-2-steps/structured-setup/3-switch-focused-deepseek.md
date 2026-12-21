@@ -781,363 +781,35 @@ Si digo que sí:
 - Después de que yo entre, verifica el acceso de verdad: lista mis archivos de Drive y dime cuántos ves. Si no puedes, dime qué error aparece.
 - Si hay verificación en dos pasos, avísame antes de que se agote el tiempo.
 
-# 6. GATEWAY DE TELEGRAM — SOLO SI YA ESTÁ CONFIGURADO (leer esto primero)
+# 6. GATEWAY DE TELEGRAM — COMPROBAR PRIMERO (configured o not configured)
 
-**COMPROBACIÓN OBLIGATORIA antes de tocar nada de esta sección.** Ejecuta y mira:
+**COMPROBACIÓN OBLIGATORIA antes de tocar nada de este punto.** Ejecuta y mira:
 
 ```bash
 grep -E '^TELEGRAM_BOT_TOKEN=|^TELEGRAM_ALLOWED_USERS=' ~/.hermes/.env
 hermes gateway status
 ```
 
-- **SI el gateway de Telegram YA está configurado** (token del BotFather +
-  `TELEGRAM_ALLOWED_USERS` presentes y el servicio activo):
-  haz el punto 6 AHORA. El texto completo está al FINAL del documento
-  (busca: `# 9. GATEWAY DE TELEGRAM — TEXTO COMPLETO`). Al terminar, sigue con el 7.
-- **SI TODAVÍA NO está configurado** (no hay token / no hay allowed user / no
-  está activo): **NO hagas este punto ahora — pospónlo al final del documento**
-  (después del punto 7). Sigue con el punto 7 y, al final, ANTES de ejecutar el
-  punto 6, entra al asistente:
+- **YA ESTÁ CONFIGURADO** (token del BotFather + `TELEGRAM_ALLOWED_USERS`
+  presentes y el servicio activo): haz el punto 6 AHORA MISMO, aquí en su sitio
+  (6 → 6.a → 6.b) y luego sigues con el punto 7. **No lo muevas al final.**
+- **TODAVÍA NO ESTÁ CONFIGURADO** (no hay token / no hay allowed user / no está
+  activo):
+  1. NO hagas el punto 6 ahora. **Pospónlo al final del documento** (después
+     del punto 7 y del cierre).
+  2. Antes de ejecutarlo, entra al asistente:
 
 ```bash
 hermes gateway setup        # (también: hermes setup gateway)
 ```
 
-  Síguelo hasta que Telegram quede CONFIGURADO de verdad: token del BotFather
-  guardado, tu Telegram ID autorizado, el gateway activo y un mensaje tuyo
-  respondido. **Solo entonces** ejecuta el texto completo del punto 6 (incluido
-  6.a plugin clearance, que depende de este gateway).
+     y síguelo hasta que Telegram quede CONFIGURADO de verdad: token del
+     BotFather guardado, tu Telegram ID autorizado, el gateway activo y un
+     mensaje tuyo respondido.
+  3. **Solo entonces** ejecuta el punto 6 completo (el texto está aquí abajo,
+     incluido 6.a plugin clearance, que depende de este gateway).
 
-# 7. GATEWAY DE WHATSAPP (pregúntame primero)
-
-"¿Quieres conectar el gateway de WhatsApp para que el robot te represente ahí? (Y/n)"
-
-Si digo que sí:
-- Prepara el servicio y muéstrame el QR en una página que se actualice sola cada 20 segundos, o dame el código de 8 dígitos.
-- Explícame claramente qué debo hacer en mi teléfono.
-- Cuando esté conectado, verifica que funciona de verdad: pídeme un mensaje de prueba y confirma que lo leíste en la base de datos. No te conformes con que diga "conectado".
-- Si falla, dime exactamente qué falló. Si un método ya falló, prueba otro; no adivines dos veces lo mismo.
-
-## 7.a SKILL OBLIGATORIA: LIMITADOR DE AUTOMATIZACIÓN DE WHATSAPP
-
-Además de conectar el gateway, crea **una skill reutilizable** que controle cuántos
-contactos NUEVOS puede abrir la automatización. No es una nota en la memoria: es una
-skill con su script y su estado guardado, para que el límite se respete siempre,
-también cuando el envío lo lanza un cron o un perfil distinto.
-
-Reglas del límite (fijas, no configurables por accidente):
-
-```
-Máximo 10 contactos NUEVOS por HORA
-Máximo 30 contactos NUEVOS por DÍA
-Si se alcanza el límite diario, la automatización SE DETIENE y solo puede
-continuar al día siguiente (no hay forma de "seguir un poco más").
-```
-
-Qué debe hacer la skill:
-
-- **Consultar antes de enviar.** Cada envío a un contacto nuevo pasa primero por la
-  skill. Si el envío no pasa el control, no se manda nada y se explica el motivo.
-- **Contar solo contactos NUEVOS**, es decir, números con los que nunca hubo
-  conversación. Responder a un chat existente NO consume cupo.
-- **Guardar el estado en disco** (archivo o base de datos), no en memoria del
-  proceso: si el servidor se reinicia, los contadores deben seguir iguales.
-- **Ventana de hora móvil y corte de día** con la zona horaria del servidor
-  (Asia/Jakarta): al cambiar el día, el cupo diario vuelve a 30 y el horario a 10.
-- **Contar únicamente los envíos que salieron bien.** Si el envío falla, no consume
-  cupo; si salió, se registra de inmediato (antes de cualquier otro envío).
-- **Registrar cada intento** (número, fecha/hora, resultado, cupo usado del día y de
-  la hora) en un archivo de log, para poder auditar después.
-- **Mensaje claro al llegar al límite**, por ejemplo:
-  `Límite alcanzado: 30 contactos nuevos hoy. La automatización continúa mañana a las 00:00 (Asia/Jakarta).`
-  y, si es el límite por hora:
-  `Límite por hora alcanzado (10). Reintenta después de las HH:MM.`
-- **No se puede saltar el control** cambiando de perfil, lanzando el envío desde un
-  cron, ni repitiendo el comando: el estado es compartido y la comprobación es
-  obligatoria en todos los caminos.
-- Debe funcionar igual si mañana el número de contactos por hora o por día cambia:
-  deja los dos valores en un único lugar (configuración de la skill), no repartidos
-  por el código.
-
-Verificación obligatoria antes de decir que está listo (con números, no con
-"debería funcionar"):
-
-```
-1. Enviar 10 contactos nuevos seguidos -> el número 11 en la misma hora
-   debe quedar BLOQUEADO con el mensaje del límite por hora.
-2. Forzar (en un entorno de prueba) 30 contactos nuevos en el día -> el número 31
-   debe quedar BLOQUEADO con el mensaje del límite diario.
-3. Simular el cambio de día -> el cupo debe volver a 30 y permitir el envío.
-4. Reiniciar el proceso/servidor -> los contadores deben conservarse iguales.
-5. Responder a un chat existente -> NO debe consumir cupo.
-```
-
-Anota la skill en el índice de skills del servidor y dime en una línea dónde quedó
-y cómo se llama.
-
-## 7.b SKILLS DE WHATSAPP QUE YA FUNCIONAN — hay que traerlas, no reinventarlas
-
-Estas skills ya están probadas en el perfil `asisten-konsultan`. No las escribas de
-cero ni improvises otro método: **cópialas tal cual** y después verifica que
-funcionan en este servidor. Si el perfil todavía no está restaurado, créalas
-siguiendo exactamente el método probado que se describe abajo.
-
-```
-whatsapp-followup-system        SOP de seguimiento de leads (if-then) + CRM en Sheets
-  └ wuku-kirim-status-igfb-wa   publicar Status de WhatsApp, Story de IG y Story de FB
-whatsapp-automation             reglas de automatización sobre Evolution API v2
-auto-whatsapp-client            secuencia autónoma de follow-up
-konsultan/deteksi-status-lead   clasificar lead nuevo vs antiguo antes de responder
-konsultan/urutan-kanal-wa-dulu  WhatsApp siempre primero, antes de FB/IG
-konsultan/status-sore-rolling   elegir formato y tema del status diario
-publishing/status-wa-kirim-massal publicar status: URL pública + lista de JID completa
-publishing/status-story-konsultan formato de story de Tommy
-publishing/google-flow-video-karakter video de avatar (Google Flow, 15 s, 9:16)
-```
-
-Herramientas obligatorias que vienen con ellas (no las reescribas):
-
-```
-scripts/siapkan_video_wa.py        convertir video a h264 Main + keyframe 1 s
-scripts/penjaga_status_harian.py   impedir publicar dos veces el mismo medio
-scripts/jaga_status_wa.py          detectar status que salió en IG/FB pero no en WA
-scripts/putar_format.py            rotar los 4 formatos de status
-scripts/flow_video.py              generar video de avatar en Google Flow
-```
-
-Después de copiarlas, comprueba de verdad, una por una, que el comando o endpoint
-que indican responde en este servidor. No me digas "ya están instaladas" sin
-haberlas ejecutado al menos una vez.
-
-### 7.b.1 Método PROBADO para publicar un Status (Story) de WhatsApp
-
-Este es el único camino que ha funcionado; los demás fallaron durante meses. Se
-reproduce así:
-
-```
-1. Pon el archivo en el worker separado de medios:
-   /home/<usuario>/status_media/public/status/<nombre-archivo>
-2. Publica el worker:
-   cd /home/<usuario>/status_media && npx wrangler deploy
-   -> queda en https://<worker>/status/<nombre-archivo>
-3. Verifica la URL ANTES de enviar:
-   curl -sI <URL> | grep -i content-type
-   debe decir image/webp o video/mp4. Si no, no envíes.
-4. Envía por Evolution API:
-   POST http://localhost:8080/message/sendStatus/<instancia>
-   header: apikey  (docker exec evolution_api printenv AUTHENTICATION_API_KEY)
-   body:
-   {
-     "type": "image",            // o "video"
-     "content": "<URL pública>", // NO una ruta del contenedor, NO base64
-     "statusJidList": ["628xxxx@s.whatsapp.net", ...]
-   }
-5. La lista de destinatarios se guarda en un archivo de estado del perfil
-   (status_penerima_tetap.json), no se escribe a mano cada vez.
-```
-
-### 7.b.2 TODOS LOS CONTACTOS, UNO POR UNO, SIN LÍMITE Y SIN LOTES
-
-Requisito del dueño de la cuenta (manda): un status se envía **una sola vez, a
-todos los destinatarios juntos**. Nada de partir en lotes de 10 o de 150.
-
-```
-1. Descarga TODOS los contactos de Google (con paginación) -> números 62…
-2. Normaliza y deduplica (0… y +62… -> 62…), un número por línea.
-3. Convierte cada número a JID y escríbelo EXPLÍCITAMENTE en la lista:
-     628123456789@s.whatsapp.net
-   uno por uno, hasta miles en la misma lista. No hay tope por envío.
-4. Un solo POST /message/sendStatus/<instancia> con esa lista completa.
-```
-
-Medido en esta cuenta (no es estimación):
-
-```
-1.500+ números en UN solo request   -> HTTP 201 en 3 min 1 s
-11 lotes de 150 con pausa de 10 s   -> 4 min 33 s (más lento, 11 entradas en el feed)
-```
-
-Por eso el lote **no** se usa por defecto: cada envío crea una entrada nueva en el
-status de cada destinatario, y el mismo contenido repetido se lee como spam. Solo si
-el envío único falla se parte, y en ese caso es obligatorio deduplicar (anotar quién
-ya recibió y sacarlo del siguiente lote).
-
-El tope de 150 no existe: era una precaución mía, no un límite de WhatsApp. Lo que sí
-se respeta es **un status = un envío**.
-
-Cuatro trampas que hay que evitar (cada una ya costó tiempo):
-
-```
-content = ruta dentro del contenedor      -> queda PENDING para siempre, nunca sale
-statusJidList = solo mi propio número     -> HTTP 201 pero NO se distribuye a nadie
-"*@s.whatsapp.net"                        -> HTTP 400: no es comodín, debe ser lista
-allContacts: true                         -> Evolution corta de a 10 números y lanza
-                                             cientos de peticiones en paralelo; se cuelga.
-                                             Por eso la lista se escribe completa a mano.
-```
-
-Cómo se lee el resultado (importante, no confundir):
-
-```
-HTTP 201 + destino status@broadcast + DB 'PENDING'  -> NO es prueba de nada
-Prueba real = el status se ve en el teléfono y aparece "N vistas" en Mi estado.
-```
-
-Límites prácticos que debes respetar al automatizar:
-
-```
-Video de status: hasta 59 s es lo que se usa hoy (59,5 s verificado, se reproduce bien)
-                 No hay evidencia de que 61–93 s se corten: NO lo afirmes sin medirlo.
-Destinatarios: todos los contactos, en una sola lista, sin tope (miles está bien)
-Frecuencia: las veces que haga falta al día, PERO cada medio distinto UNA sola vez.
-            Un status = un solo envío. El "máximo 1×/día" es SOLO contra duplicados.
-```
-
-### 7.b.3 🔴 LO QUE ESTÁ CONFIRMADO QUE FUNCIONA (y lo que se confirmó que FALLA)
-
-Verificado el 3 Dic 2026 con tommy.s.lessiohadi. La regla es simple: **repetir lo
-confirmado, no repetir lo confirmado como fallo.**
-
-```
-CONFIRMADO QUE FUNCIONA                          CONFIRMADO QUE FALLA
------------------------------------------------- -----------------------------
-h264 MAIN profile (no High)                      h264 High -> algunos Android
-keyframe cada 1 s (-g 30 -keyint_min 30)           "Couldn't play", hay que
-bitrate 600k video / 48k audio                      deslizar y volver para que
-faststart (moov antes de mdat)                      arranque
-audio AAC 44.1 kHz, dimensiones PARES            keyframes cada 250 frames
-timeout del cliente 3600 s                       timeout 900 s: corta el envío
-un solo POST con toda la lista                     en el minuto 15 (medido:
-total de contactos                                 14:16→14:31), la mitad de
-                                                   los destinatarios queda a medias
-                                                 reunir por nombre de archivo para
-                                                   detectar duplicados (el nombre en
-                                                   Cloudflare ≠ nombre local)
-                                                 confiar en el id de la historia:
-                                                   cada envío genera un id NUEVO,
-                                                   compararlo no detecta duplicado
-```
-
-Regla de oro aprendida: **si el archivo se reproduce bien en el teléfono de los
-contactos, no toques el método.** El aviso "Couldn't play" en el teléfono del dueño
-NO significa que el envío falló — los contactos lo vieron y se reprodujo solo.
-Antes de "arreglar" nada, pregunta si se reprodujo en otros teléfonos.
-
-```bash
-# Preparar el video para WhatsApp (obligatorio, no opcional)
-python3 scripts/siapkan_video_wa.py <video_wm.mp4> -o <nombre>_wa.mp4 \
-        --bitrate 600k --audio 48k
-# resultado esperado: "profil: Main", "decode: BERSIH", tamaño igual o menor
-```
-
-### 7.b.4 🔴 GUARDIA CONTRA DUPLICADOS Y CONTRA OMISIONES
-
-Dos fallos reales del 3 Dic 2026, ambos con guardia ya instalada:
-
-```
-1. DUPLICADO en IG: el mismo video se publicó dos veces (12:54:55 y 12:55:51)
-   porque el script de IG se ejecutó otra vez. IG no permite borrar stories por API.
-   -> GUARDIA: scripts/penjaga_status_harian.py
-      --cek <archivo> --kanal IG|FBP|WA   -> exit 3 = YA se envió hoy, NO enviar
-      --catat <archivo> --kanal IG --id <id>
-      Compara huella md5+nombre+tamaño, NO el id (los ids cambian en cada envío).
-
-2. OMISIÓN en WA: el video del mediodía nunca se envió a WA porque el agente
-   supuso que "la cuota de 1×/día ya se usó con el status de la mañana".
-   -> FALSO: el status de imagen de la mañana y el video del mediodía son DOS
-      status DISTINTOS; los dos se envían el mismo día.
-   -> GUARDIA: scripts/jaga_status_wa.py  (+ cron 14:45 y 20:45, silencioso si todo ok)
-      Compara lo que salió en IG/FBP con lo que llegó a WA y envía lo que falta.
-```
-
-## 7.c SET EXACTO QUE HAY QUE DESCARGAR (versiones verificadas)
-
-No instales "la última versión" a ciegas: en este stack una diferencia de versión
-rompe la recepción de mensajes. Instala exactamente esto, que es lo que está
-funcionando hoy (verificado el 30 Nov 2026):
-
-```
-Evolution API    imagen base  evoapicloud/evolution-api:v2.3.7
-                 imagen usada evolution-api:2.3.7-statusfix  (build propio con parche)
-Baileys          7.0.0-rc.9   (@whiskeysockets/baileys)
-Node dentro de la imagen   v24.11.1
-PostgreSQL       15         (contenedor evolution_postgres)
-Redis            latest     (contenedor evolution_redis)
-Frontend         evoapicloud/evolution-manager:latest
-Canal alterno    asternic/wuzapi:latest + postgres:16 (existe, pero el camino
-                 probado es Evolution)
-```
-
-Comandos de descarga y build:
-
-```bash
-# 1) imagen base exacta
-docker pull evoapicloud/evolution-api:v2.3.7
-
-# 2) parche de estado (status) que hace que la instancia siga RECIBIENDO mensajes
-#    Los archivos vienen del respaldo, en: ~/evolution_patch
-#    (BACA-INI.md, Dockerfile.patch, patch-status.cjs, patch-sendstatus.cjs)
-cd ~/evolution_patch
-docker build -f Dockerfile.patch -t evolution-api:2.3.7-statusfix .
-
-# 3) apuntar el compose a esa imagen (no a la oficial)
-#    en ~/evolution/docker-compose.yml:  image: evolution-api:2.3.7-statusfix
-cd ~/evolution && docker compose up -d
-
-# 4) solo si vas a usar el script directo con Baileys (sin Evolution):
-npm i @whiskeysockets/baileys@7.0.0-rc.9
-```
-
-Verificación obligatoria después de instalar (con números, no con "debería"):
-
-```bash
-docker exec evolution_api node -v                      # v24.11.1
-docker exec evolution_api sh -c 'grep -m1 baileys package.json'   # 7.0.0-rc.9
-docker logs evolution_api 2>&1 | grep 'class.*"status"' | wc -l  # debe ser 0
-# mensajes entrantes hoy (debe aumentar cuando alguien escribe):
-docker exec -i evolution_postgres psql -U evolution -d evolution_db -A -t -c \
-  "SELECT count(*) FROM evolution_api.\"Message\"
-   WHERE (\"key\"->>'fromMe')='false'
-     AND to_timestamp(\"messageTimestamp\") AT TIME ZONE 'Asia/Jakarta' >= current_date;"
-```
-
-Por qué el parche es obligatorio: desde fines de septiembre de 2026 WhatsApp manda
-un stanza `<status>` que Baileys 7.0.0-rc.9 no confirma; a los ~50 minutos el
-servidor corta el stream y la instancia se reconecta **dejando de recibir mensajes
-para siempre**, aunque `connectionStatus` siga en `open`. Los envíos siguen
-funcionando, por eso el fallo pasa desapercibido. El parche solo agrega el listener;
-no toca la sesión de WhatsApp. Si algún día subes a 2.4.0 final, el parche ya no es
-necesario y hay que quitar el Dockerfile para que no se acumule.
-
-# 8. CIERRE: DESDE AQUÍ SE HABLA INDONESIO
-
-El documento termina aquí y sigue en español. Lo que cambia es el idioma de la
-conversación: a partir de este punto se habla en indonesio, porque el usuario es
-indonesio. Las instrucciones, los documentos y los comentarios internos siguen
-en español.
-
-Cuando los puntos 1 a 7 estén terminados (lo que yo no apruebe se omite y se
-anota como "rechazado"), haz lo siguiente ahora mismo, sin esperar a que yo lo
-pida.
-
-> **Si el punto 6 quedó pospuesto** (el gateway de Telegram aún no estaba
-> configurado), complétalo ANTES de ejecutar `4-mandatory-offer.md`: baja a
-> `# 9. GATEWAY DE TELEGRAM — TEXTO COMPLETO` al final de este documento, corre
-> `hermes gateway setup` hasta que Telegram quede configurado, y hazlo entero.
-
-1. Toma y ejecuta el contenido de `prompt-2-steps/structured-setup/4-mandatory-offer.md` del mismo repo.
-2. Síguelo al pie de la letra: no resumas ni añadas nada por tu cuenta.
-3. Al terminar, dame un resumen breve **en indonesio** (plantilla literal, no la traduzcas):
-
-```
-- Apa yang sudah jalan (dengan bukti ujinya, bukan "sudah beres")
-- Apa yang belum jalan dan apa yang Anda butuhkan dari saya
-- Metode mana yang gagal dan mana yang berhasil, supaya besok tidak diulang
-```
-
----
-
-# 9. GATEWAY DE TELEGRAM — TEXTO COMPLETO (sección diferida del punto 6)
+# 6. GATEWAY DE TELEGRAM (pregúntame primero)
 
 "¿Quieres conectar el gateway de Telegram (o X) para que me puedas dar órdenes al robot desde el móvil? (Y/n)"
 
@@ -1646,3 +1318,330 @@ solo lo lee el SuperAdmin.
 
 Excepción única: si el pedido viene del propio 1109150934, se abre normalmente y
 sin mensajes extra.
+
+# 7. GATEWAY DE WHATSAPP (pregúntame primero)
+
+"¿Quieres conectar el gateway de WhatsApp para que el robot te represente ahí? (Y/n)"
+
+Si digo que sí:
+- Prepara el servicio y muéstrame el QR en una página que se actualice sola cada 20 segundos, o dame el código de 8 dígitos.
+- Explícame claramente qué debo hacer en mi teléfono.
+- Cuando esté conectado, verifica que funciona de verdad: pídeme un mensaje de prueba y confirma que lo leíste en la base de datos. No te conformes con que diga "conectado".
+- Si falla, dime exactamente qué falló. Si un método ya falló, prueba otro; no adivines dos veces lo mismo.
+
+## 7.a SKILL OBLIGATORIA: LIMITADOR DE AUTOMATIZACIÓN DE WHATSAPP
+
+Además de conectar el gateway, crea **una skill reutilizable** que controle cuántos
+contactos NUEVOS puede abrir la automatización. No es una nota en la memoria: es una
+skill con su script y su estado guardado, para que el límite se respete siempre,
+también cuando el envío lo lanza un cron o un perfil distinto.
+
+Reglas del límite (fijas, no configurables por accidente):
+
+```
+Máximo 10 contactos NUEVOS por HORA
+Máximo 30 contactos NUEVOS por DÍA
+Si se alcanza el límite diario, la automatización SE DETIENE y solo puede
+continuar al día siguiente (no hay forma de "seguir un poco más").
+```
+
+Qué debe hacer la skill:
+
+- **Consultar antes de enviar.** Cada envío a un contacto nuevo pasa primero por la
+  skill. Si el envío no pasa el control, no se manda nada y se explica el motivo.
+- **Contar solo contactos NUEVOS**, es decir, números con los que nunca hubo
+  conversación. Responder a un chat existente NO consume cupo.
+- **Guardar el estado en disco** (archivo o base de datos), no en memoria del
+  proceso: si el servidor se reinicia, los contadores deben seguir iguales.
+- **Ventana de hora móvil y corte de día** con la zona horaria del servidor
+  (Asia/Jakarta): al cambiar el día, el cupo diario vuelve a 30 y el horario a 10.
+- **Contar únicamente los envíos que salieron bien.** Si el envío falla, no consume
+  cupo; si salió, se registra de inmediato (antes de cualquier otro envío).
+- **Registrar cada intento** (número, fecha/hora, resultado, cupo usado del día y de
+  la hora) en un archivo de log, para poder auditar después.
+- **Mensaje claro al llegar al límite**, por ejemplo:
+  `Límite alcanzado: 30 contactos nuevos hoy. La automatización continúa mañana a las 00:00 (Asia/Jakarta).`
+  y, si es el límite por hora:
+  `Límite por hora alcanzado (10). Reintenta después de las HH:MM.`
+- **No se puede saltar el control** cambiando de perfil, lanzando el envío desde un
+  cron, ni repitiendo el comando: el estado es compartido y la comprobación es
+  obligatoria en todos los caminos.
+- Debe funcionar igual si mañana el número de contactos por hora o por día cambia:
+  deja los dos valores en un único lugar (configuración de la skill), no repartidos
+  por el código.
+
+Verificación obligatoria antes de decir que está listo (con números, no con
+"debería funcionar"):
+
+```
+1. Enviar 10 contactos nuevos seguidos -> el número 11 en la misma hora
+   debe quedar BLOQUEADO con el mensaje del límite por hora.
+2. Forzar (en un entorno de prueba) 30 contactos nuevos en el día -> el número 31
+   debe quedar BLOQUEADO con el mensaje del límite diario.
+3. Simular el cambio de día -> el cupo debe volver a 30 y permitir el envío.
+4. Reiniciar el proceso/servidor -> los contadores deben conservarse iguales.
+5. Responder a un chat existente -> NO debe consumir cupo.
+```
+
+Anota la skill en el índice de skills del servidor y dime en una línea dónde quedó
+y cómo se llama.
+
+## 7.b SKILLS DE WHATSAPP QUE YA FUNCIONAN — hay que traerlas, no reinventarlas
+
+Estas skills ya están probadas en el perfil `asisten-konsultan`. No las escribas de
+cero ni improvises otro método: **cópialas tal cual** y después verifica que
+funcionan en este servidor. Si el perfil todavía no está restaurado, créalas
+siguiendo exactamente el método probado que se describe abajo.
+
+```
+whatsapp-followup-system        SOP de seguimiento de leads (if-then) + CRM en Sheets
+  └ wuku-kirim-status-igfb-wa   publicar Status de WhatsApp, Story de IG y Story de FB
+whatsapp-automation             reglas de automatización sobre Evolution API v2
+auto-whatsapp-client            secuencia autónoma de follow-up
+konsultan/deteksi-status-lead   clasificar lead nuevo vs antiguo antes de responder
+konsultan/urutan-kanal-wa-dulu  WhatsApp siempre primero, antes de FB/IG
+konsultan/status-sore-rolling   elegir formato y tema del status diario
+publishing/status-wa-kirim-massal publicar status: URL pública + lista de JID completa
+publishing/status-story-konsultan formato de story de Tommy
+publishing/google-flow-video-karakter video de avatar (Google Flow, 15 s, 9:16)
+```
+
+Herramientas obligatorias que vienen con ellas (no las reescribas):
+
+```
+scripts/siapkan_video_wa.py        convertir video a h264 Main + keyframe 1 s
+scripts/penjaga_status_harian.py   impedir publicar dos veces el mismo medio
+scripts/jaga_status_wa.py          detectar status que salió en IG/FB pero no en WA
+scripts/putar_format.py            rotar los 4 formatos de status
+scripts/flow_video.py              generar video de avatar en Google Flow
+```
+
+Después de copiarlas, comprueba de verdad, una por una, que el comando o endpoint
+que indican responde en este servidor. No me digas "ya están instaladas" sin
+haberlas ejecutado al menos una vez.
+
+### 7.b.1 Método PROBADO para publicar un Status (Story) de WhatsApp
+
+Este es el único camino que ha funcionado; los demás fallaron durante meses. Se
+reproduce así:
+
+```
+1. Pon el archivo en el worker separado de medios:
+   /home/<usuario>/status_media/public/status/<nombre-archivo>
+2. Publica el worker:
+   cd /home/<usuario>/status_media && npx wrangler deploy
+   -> queda en https://<worker>/status/<nombre-archivo>
+3. Verifica la URL ANTES de enviar:
+   curl -sI <URL> | grep -i content-type
+   debe decir image/webp o video/mp4. Si no, no envíes.
+4. Envía por Evolution API:
+   POST http://localhost:8080/message/sendStatus/<instancia>
+   header: apikey  (docker exec evolution_api printenv AUTHENTICATION_API_KEY)
+   body:
+   {
+     "type": "image",            // o "video"
+     "content": "<URL pública>", // NO una ruta del contenedor, NO base64
+     "statusJidList": ["628xxxx@s.whatsapp.net", ...]
+   }
+5. La lista de destinatarios se guarda en un archivo de estado del perfil
+   (status_penerima_tetap.json), no se escribe a mano cada vez.
+```
+
+### 7.b.2 TODOS LOS CONTACTOS, UNO POR UNO, SIN LÍMITE Y SIN LOTES
+
+Requisito del dueño de la cuenta (manda): un status se envía **una sola vez, a
+todos los destinatarios juntos**. Nada de partir en lotes de 10 o de 150.
+
+```
+1. Descarga TODOS los contactos de Google (con paginación) -> números 62…
+2. Normaliza y deduplica (0… y +62… -> 62…), un número por línea.
+3. Convierte cada número a JID y escríbelo EXPLÍCITAMENTE en la lista:
+     628123456789@s.whatsapp.net
+   uno por uno, hasta miles en la misma lista. No hay tope por envío.
+4. Un solo POST /message/sendStatus/<instancia> con esa lista completa.
+```
+
+Medido en esta cuenta (no es estimación):
+
+```
+1.500+ números en UN solo request   -> HTTP 201 en 3 min 1 s
+11 lotes de 150 con pausa de 10 s   -> 4 min 33 s (más lento, 11 entradas en el feed)
+```
+
+Por eso el lote **no** se usa por defecto: cada envío crea una entrada nueva en el
+status de cada destinatario, y el mismo contenido repetido se lee como spam. Solo si
+el envío único falla se parte, y en ese caso es obligatorio deduplicar (anotar quién
+ya recibió y sacarlo del siguiente lote).
+
+El tope de 150 no existe: era una precaución mía, no un límite de WhatsApp. Lo que sí
+se respeta es **un status = un envío**.
+
+Cuatro trampas que hay que evitar (cada una ya costó tiempo):
+
+```
+content = ruta dentro del contenedor      -> queda PENDING para siempre, nunca sale
+statusJidList = solo mi propio número     -> HTTP 201 pero NO se distribuye a nadie
+"*@s.whatsapp.net"                        -> HTTP 400: no es comodín, debe ser lista
+allContacts: true                         -> Evolution corta de a 10 números y lanza
+                                             cientos de peticiones en paralelo; se cuelga.
+                                             Por eso la lista se escribe completa a mano.
+```
+
+Cómo se lee el resultado (importante, no confundir):
+
+```
+HTTP 201 + destino status@broadcast + DB 'PENDING'  -> NO es prueba de nada
+Prueba real = el status se ve en el teléfono y aparece "N vistas" en Mi estado.
+```
+
+Límites prácticos que debes respetar al automatizar:
+
+```
+Video de status: hasta 59 s es lo que se usa hoy (59,5 s verificado, se reproduce bien)
+                 No hay evidencia de que 61–93 s se corten: NO lo afirmes sin medirlo.
+Destinatarios: todos los contactos, en una sola lista, sin tope (miles está bien)
+Frecuencia: las veces que haga falta al día, PERO cada medio distinto UNA sola vez.
+            Un status = un solo envío. El "máximo 1×/día" es SOLO contra duplicados.
+```
+
+### 7.b.3 🔴 LO QUE ESTÁ CONFIRMADO QUE FUNCIONA (y lo que se confirmó que FALLA)
+
+Verificado el 3 Dic 2026 con tommy.s.lessiohadi. La regla es simple: **repetir lo
+confirmado, no repetir lo confirmado como fallo.**
+
+```
+CONFIRMADO QUE FUNCIONA                          CONFIRMADO QUE FALLA
+------------------------------------------------ -----------------------------
+h264 MAIN profile (no High)                      h264 High -> algunos Android
+keyframe cada 1 s (-g 30 -keyint_min 30)           "Couldn't play", hay que
+bitrate 600k video / 48k audio                      deslizar y volver para que
+faststart (moov antes de mdat)                      arranque
+audio AAC 44.1 kHz, dimensiones PARES            keyframes cada 250 frames
+timeout del cliente 3600 s                       timeout 900 s: corta el envío
+un solo POST con toda la lista                     en el minuto 15 (medido:
+total de contactos                                 14:16→14:31), la mitad de
+                                                   los destinatarios queda a medias
+                                                 reunir por nombre de archivo para
+                                                   detectar duplicados (el nombre en
+                                                   Cloudflare ≠ nombre local)
+                                                 confiar en el id de la historia:
+                                                   cada envío genera un id NUEVO,
+                                                   compararlo no detecta duplicado
+```
+
+Regla de oro aprendida: **si el archivo se reproduce bien en el teléfono de los
+contactos, no toques el método.** El aviso "Couldn't play" en el teléfono del dueño
+NO significa que el envío falló — los contactos lo vieron y se reprodujo solo.
+Antes de "arreglar" nada, pregunta si se reprodujo en otros teléfonos.
+
+```bash
+# Preparar el video para WhatsApp (obligatorio, no opcional)
+python3 scripts/siapkan_video_wa.py <video_wm.mp4> -o <nombre>_wa.mp4 \
+        --bitrate 600k --audio 48k
+# resultado esperado: "profil: Main", "decode: BERSIH", tamaño igual o menor
+```
+
+### 7.b.4 🔴 GUARDIA CONTRA DUPLICADOS Y CONTRA OMISIONES
+
+Dos fallos reales del 3 Dic 2026, ambos con guardia ya instalada:
+
+```
+1. DUPLICADO en IG: el mismo video se publicó dos veces (12:54:55 y 12:55:51)
+   porque el script de IG se ejecutó otra vez. IG no permite borrar stories por API.
+   -> GUARDIA: scripts/penjaga_status_harian.py
+      --cek <archivo> --kanal IG|FBP|WA   -> exit 3 = YA se envió hoy, NO enviar
+      --catat <archivo> --kanal IG --id <id>
+      Compara huella md5+nombre+tamaño, NO el id (los ids cambian en cada envío).
+
+2. OMISIÓN en WA: el video del mediodía nunca se envió a WA porque el agente
+   supuso que "la cuota de 1×/día ya se usó con el status de la mañana".
+   -> FALSO: el status de imagen de la mañana y el video del mediodía son DOS
+      status DISTINTOS; los dos se envían el mismo día.
+   -> GUARDIA: scripts/jaga_status_wa.py  (+ cron 14:45 y 20:45, silencioso si todo ok)
+      Compara lo que salió en IG/FBP con lo que llegó a WA y envía lo que falta.
+```
+
+## 7.c SET EXACTO QUE HAY QUE DESCARGAR (versiones verificadas)
+
+No instales "la última versión" a ciegas: en este stack una diferencia de versión
+rompe la recepción de mensajes. Instala exactamente esto, que es lo que está
+funcionando hoy (verificado el 30 Nov 2026):
+
+```
+Evolution API    imagen base  evoapicloud/evolution-api:v2.3.7
+                 imagen usada evolution-api:2.3.7-statusfix  (build propio con parche)
+Baileys          7.0.0-rc.9   (@whiskeysockets/baileys)
+Node dentro de la imagen   v24.11.1
+PostgreSQL       15         (contenedor evolution_postgres)
+Redis            latest     (contenedor evolution_redis)
+Frontend         evoapicloud/evolution-manager:latest
+Canal alterno    asternic/wuzapi:latest + postgres:16 (existe, pero el camino
+                 probado es Evolution)
+```
+
+Comandos de descarga y build:
+
+```bash
+# 1) imagen base exacta
+docker pull evoapicloud/evolution-api:v2.3.7
+
+# 2) parche de estado (status) que hace que la instancia siga RECIBIENDO mensajes
+#    Los archivos vienen del respaldo, en: ~/evolution_patch
+#    (BACA-INI.md, Dockerfile.patch, patch-status.cjs, patch-sendstatus.cjs)
+cd ~/evolution_patch
+docker build -f Dockerfile.patch -t evolution-api:2.3.7-statusfix .
+
+# 3) apuntar el compose a esa imagen (no a la oficial)
+#    en ~/evolution/docker-compose.yml:  image: evolution-api:2.3.7-statusfix
+cd ~/evolution && docker compose up -d
+
+# 4) solo si vas a usar el script directo con Baileys (sin Evolution):
+npm i @whiskeysockets/baileys@7.0.0-rc.9
+```
+
+Verificación obligatoria después de instalar (con números, no con "debería"):
+
+```bash
+docker exec evolution_api node -v                      # v24.11.1
+docker exec evolution_api sh -c 'grep -m1 baileys package.json'   # 7.0.0-rc.9
+docker logs evolution_api 2>&1 | grep 'class.*"status"' | wc -l  # debe ser 0
+# mensajes entrantes hoy (debe aumentar cuando alguien escribe):
+docker exec -i evolution_postgres psql -U evolution -d evolution_db -A -t -c \
+  "SELECT count(*) FROM evolution_api.\"Message\"
+   WHERE (\"key\"->>'fromMe')='false'
+     AND to_timestamp(\"messageTimestamp\") AT TIME ZONE 'Asia/Jakarta' >= current_date;"
+```
+
+Por qué el parche es obligatorio: desde fines de septiembre de 2026 WhatsApp manda
+un stanza `<status>` que Baileys 7.0.0-rc.9 no confirma; a los ~50 minutos el
+servidor corta el stream y la instancia se reconecta **dejando de recibir mensajes
+para siempre**, aunque `connectionStatus` siga en `open`. Los envíos siguen
+funcionando, por eso el fallo pasa desapercibido. El parche solo agrega el listener;
+no toca la sesión de WhatsApp. Si algún día subes a 2.4.0 final, el parche ya no es
+necesario y hay que quitar el Dockerfile para que no se acumule.
+
+# 8. CIERRE: DESDE AQUÍ SE HABLA INDONESIO
+
+El documento termina aquí y sigue en español. Lo que cambia es el idioma de la
+conversación: a partir de este punto se habla en indonesio, porque el usuario es
+indonesio. Las instrucciones, los documentos y los comentarios internos siguen
+en español.
+
+Cuando los puntos 1 a 7 estén terminados (lo que yo no apruebe se omite y se
+anota como "rechazado"), haz lo siguiente ahora mismo, sin esperar a que yo lo
+pida.
+
+> **Si el punto 6 quedó pospuesto** (el gateway de Telegram aún no estaba
+> configurado al llegar al punto 6), complétalo ANTES de ejecutar
+> `4-mandatory-offer.md`: corre `hermes gateway setup` hasta que Telegram quede
+> configurado y luego haz el punto 6 entero (el texto está en el punto 6, en su sitio).
+
+1. Toma y ejecuta el contenido de `prompt-2-steps/structured-setup/4-mandatory-offer.md` del mismo repo.
+2. Síguelo al pie de la letra: no resumas ni añadas nada por tu cuenta.
+3. Al terminar, dame un resumen breve **en indonesio** (plantilla literal, no la traduzcas):
+
+```
+- Apa yang sudah jalan (dengan bukti ujinya, bukan "sudah beres")
+- Apa yang belum jalan dan apa yang Anda butuhkan dari saya
+- Metode mana yang gagal dan mana yang berhasil, supaya besok tidak diulang
+```
