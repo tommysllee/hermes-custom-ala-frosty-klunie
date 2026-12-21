@@ -1,6 +1,6 @@
 # LANGKAH 0 — PERSIAPAN SEBELUM APA PUN
 
-> **Terakhir update:** Senin, 23 November 2026 · 08:55 WIB
+> **Terakhir update:** Senin, 21 Desember 2026 · 16:50 WIB
 > **Siapa yang mengerjakan:** orang yang memasang (bukan AI). Ini semua di luar sistem.
 > **Jangan lewati satu pun.** Kalau langkah 0 belum beres, langkah 1 & 2 akan gagal
 > dengan error yang membingungkan.
@@ -27,19 +27,20 @@ kacau dan susah dipisah.
 ### A.1 Format email — pakai pola ini, jangan dikarang sendiri
 
 ```
-Pola  : cli.<nama>.<julukan>.<os>@gmail.com
-       cli   = penanda akun ini dipakai untuk CLI/agent
-       nama  = nama depan klien, huruf kecil
-       julukan = panggilan singkat klien (boleh nama belakang)
-       os    = sistem yang dipasang: win | mac | linubu
+Pola  : cli.<nama>.<nick>.<lokasi>@gmail.com
+       cli    = penanda akun ini dipakai untuk CLI/agent
+       nama   = nama depan klien, huruf kecil
+       nick   = panggilan singkat klien (boleh nama belakang)
+       lokasi = kota/kabupaten klien, huruf kecil tanpa spasi
 
-Contoh: cli.gunawan.gun.win@gmail.com
-        cli.yanuar.yan.linubu@gmail.com
-        cli.siti.siti.mac@gmail.com
+Contoh: cli.gunawan.gun.surabaya@gmail.com
+        cli.yanuar.yan.sidoarjo@gmail.com
+        cli.siti.siti.jaksel@gmail.com
 ```
 
-Nama yang dipakai harus **konsisten dengan username sistem** (lihat bagian B):
-kalau OS-nya Windows, akhiran `win`; macOS `mac`; Ubuntu/Linux `linubu`.
+**Semua akun lain didaftarkan dengan tombol "Continue with Google" memakai
+Gmail ini** — bukan daftar email+password terpisah. Satu Gmail, satu pemilik,
+satu tempat 2FA.
 
 Yang perlu dicatat saat mendaftar:
 
@@ -52,60 +53,69 @@ Yang perlu dicatat saat mendaftar:
 **Setelah jadi, langsung aktifkan 2FA** dan simpan kode cadangannya. Akun ini
 memegang backup seluruh sistem; kalau hilang, backup ikut hilang.
 
-### A.2 Akun lain yang wajib dibuat di hari yang sama
+### A.2 Akun lain yang wajib dibuat di hari yang sama — urutan ini, SEMUA lewat "Continue with Google"
 
 Bikin semuanya sekarang, jangan dicicil. Kalau satu belum ada, langkah 3 akan
-berhenti di tengah.
+berhenti di tengah. Pakai **Gmail di A.1** untuk semua tombol "Continue with
+Google".
 
 ```
-[ ] Gmail          → pola cli.<nama>.<julukan>.<os>@gmail.com  (bagian A.1)
-[ ] GitHub         → akun baru (bukan akun pribadi bos)
-                     + repo PRIVATE bernama "Pull Issue Content"
-                     (nama ini yang dipakai script; jangan diganti)
-[ ] Groq           → console.groq.com  → API key untuk STT
-                     (Whisper large-v3, bahasa "id")
-[ ] OpenRouter     → akun utama, beri label "tron"
-                     → untuk model DeepSeek (dipakai di langkah 3)
-[ ] Focused DeepSeek → sub-akun/API key terpisah di OpenRouter
-                     (dibuat sekarang, tapi TIDAK dipakai di langkah 0)
-[ ] Efficient Claude Opus 75 → API key Anthropic (platform.claude.com)
-                     + Fast Mode SUDAH di-dash-enable di akun itu
-                     (dibuat sekarang, TIDAK dipakai di langkah 0)
-                     fast mode = output jauh lebih cepat, dipakai untuk
-                     pekerjaan yang butuh jawaban segera (lihat catatan bawah)
-[ ] Cloudflare     → akun baru (bukan akun pribadi bos, kalau ini server klien)
-                     + Account API Token (akses penuh untuk akun itu)
-                     + catat ACCOUNT ID
-                     (dipakai untuk hosting pages.dev / workers.dev dan
-                      remote view — lihat A.2.1)
+[ ] 1. Gmail        → pola cli.<nama>.<nick>.<lokasi>@gmail.com  (bagian A.1)
+                      + 2FA aktif + kode cadangan disimpan
+
+[ ] 2. Groq         → console.groq.com → Continue with Google → API key untuk STT
+                      (Whisper large-v3, bahasa "id")
+
+[ ] 3. OpenRouter   → openrouter.ai → Continue with Google → API key
+
+[ ] 4. Cloudflare   → dash.cloudflare.com → Continue with Google
+                      + Account ID + Account API Token (izin dicentang, lihat A.2.1)
+
+[ ] 5. GitHub       → github.com → Continue with Google
+                      + repo PRIVATE bernama "Pull Issue Content"
+                      (nama ini yang dipakai script; jangan diganti)
+
+[ ] 6. Project di Focused-Deepseek
+                      → DeepSeek, tapi ikut ekosistem ini: FOKUS KERUCUT BISNIS,
+                        tidak melebar. Jatah: 25% dari budget model.
+
+[ ] 7. Workspace di Claude-Proof
+                      → Claude, tapi ikut ekosistem ini: sudah DIPERCEPAT
+                        (Fast Mode) dan DIUNBLOAT. Jatah: 75% dari budget model.
 ```
 
-> **Jangan tertukar:** langkah 0 memakai **OpenRouter DeepSeek (akun "tron")**.
-> **Focused DeepSeek tidak dipakai di langkah 0** — sub-akun itu disiapkan
-> sekarang supaya siap kalau nanti diperlukan, bukan untuk dipasang hari ini.
+> **Jatah budget model (keras):** **Focused-Deepseek = 25%** ·
+> **Claude-Proof = 75%**. Keduanya dibuat sekarang supaya siap; yang dipasang
+> di langkah 3. Langkah 0 cukup Hermes jalan dengan OpenRouter DeepSeek.
 
-**Efficient Claude Opus 75 — kenapa disiapkan di hari yang sama**
+**Focused-Deepseek — apa ini**
 
 ```
-akun        : Anthropic, API key dari platform.claude.com
-status      : Fast Mode SUDAH di-dash-enable di akun itu (bukan di server)
-arti        : permintaan model ini dilayani dengan mode cepat — output
-              lebih cepat, cocok untuk pekerjaan yang ditunggu orang
-              (jawaban chat, ringkasan cepat, keputusan harian)
-kapasitas   : "75" = batas pemakaian/kredit akun, jangan dianggap nama model
-dipakai     : TIDAK di langkah 0. Disiapkan sekarang supaya pada langkah 3
-              tinggal dipilih, tanpa membuat akun baru di tengah jalan.
-cache       : untuk model Anthropic, prompt caching WAJIB aktif dan
-              TTL-nya 1 jam (lihat 3-switch poin 4.b) — tanpa itu biaya
-              percakapan panjang membengkak dan Fast Mode tidak terasa.
+project     : project/API key DeepSeek khusus (bukan akun pribadi)
+sifat       : DeepSeek yang ikut ekosistem ini — fokus kerucut bisnis, tidak melebar
+jatah       : 25% dari budget model
+dipakai     : TIDAK di langkah 0. Disiapkan sekarang supaya di langkah 3 tinggal dipilih.
+```
+
+**Claude-Proof — apa ini**
+
+```
+workspace   : workspace/API key Anthropic (platform.claude.com, Continue with Google)
+sifat       : Claude yang ikut ekosistem ini — sudah DIPERCEPAT (Fast Mode aktif
+              di akun) dan DIUNBLOAT
+jatah       : 75% dari budget model
+dipakai     : TIDAK di langkah 0. Disiapkan sekarang supaya di langkah 3 tinggal dipilih.
+cache       : untuk model Anthropic, prompt caching WAJIB aktif dan TTL-nya 1 jam
+              (lihat 3-switch poin 4.b) — tanpa itu biaya percakapan panjang
+              membengkak dan Fast Mode tidak terasa.
 ```
 
 Kenapa dibuat sekarang dan bukan nanti:
 
 ```
-- Verifikasi akun Anthropic (email, kartu, izin Fast Mode) tidak selalu
-  langsung disetujui; menunggu di tengah langkah 3 membuat sesi terhenti.
-- Kunci API Anthropic dipakai di langkah 3 untuk mengaktifkan cache hit.
+- Verifikasi akun (email, kartu, Fast Mode) tidak selalu langsung disetujui;
+  menunggu di tengah langkah 3 membuat sesi terhenti.
+- Kunci API dipakai di langkah 3 untuk mengaktifkan cache hit.
   Kalau belum ada, installer akan memakai model lain dan aturan cache
   tidak bisa diverifikasi.
 - Satu hari pembuatan akun = satu catatan kredensial, lebih mudah diaudit
@@ -129,7 +139,7 @@ Kalau akun/token ini belum ada di langkah 0, langkah 3 akan berhenti.
 
 ```
 [ ] Akun Cloudflare  → dash.cloudflare.com → Sign up
-                       Pakai Gmail pola A.1 (cli.<nama>.<julukan>.<os>@gmail.com)
+                       Pakai Gmail pola A.1 (cli.<nama>.<nick>.<lokasi>@gmail.com)
                        Kalau ini server KLIEN: akun milik klien, bukan akun bos
 [ ] Account ID       → halaman Overview akun → salin "Account ID" (32 karakter)
 [ ] Account API Token → Manage Account → API Tokens → Create Token
@@ -276,10 +286,11 @@ PATH pengguna, dan **terminal harus ditutup lalu dibuka lagi** agar perintah
 ### Pilih model saat pertama dijalankan
 
 ```
-Model yang dipakai : OpenRouter DeepSeek (akun "tron")
+Model yang dipakai : OpenRouter DeepSeek (daftar pakai Continue with Google)
 Cara memilih       : jalankan `hermes` lalu ikuti pemilih model,
                      pilih provider OpenRouter → model DeepSeek
-Jangan pakai       : Focused DeepSeek (sub-akun itu disiapkan, belum dipasang)
+Jangan pakai       : Focused-Deepseek (project disiapkan, dipasang di langkah 3)
+                     Claude-Proof (workspace disiapkan, dipasang di langkah 3)
 ```
 
 Kalau ingin tahap awal tanpa biaya, boleh pakai model gratis lebih dulu — tapi
@@ -353,13 +364,14 @@ Centang satu per satu. Jangan mulai Langkah 1 sebelum semuanya tercentang.
 ### Urutan kerja — kerjakan dari atas ke bawah
 
 ```
-a. [ ] Gmail + akun lainnya (termasuk Cloudflare + Account API Token, lihat A.2.1)
-       Gmail pola cli.<nama>.<julukan>.<os>@gmail.com
-       + GitHub (repo private "Pull Issue Content")
+a. [ ] Gmail + akun lainnya — urutan ini, SEMUA lewat "Continue with Google"
+       Gmail pola cli.<nama>.<nick>.<lokasi>@gmail.com
        + Groq
-       + OpenRouter (akun "tron")
-       + sub-akun focused-deepseek
-       + Anthropic: Efficient Claude Opus 75 (Fast Mode sudah di-dash-enable)
+       + OpenRouter
+       + Cloudflare (+ Account API Token, lihat A.2.1)
+       + GitHub (repo private "Pull Issue Content")
+       + Project di Focused-Deepseek   (25% budget — fokus kerucut bisnis)
+       + Workspace di Claude-Proof     (75% budget — dipercepat + diunbloat)
        → semua kredensial dicatat di luar repo
 
 b. [ ] Ubuntu Server 24.04 LTS terpasang
@@ -376,28 +388,28 @@ e. [ ] Ganti zona waktu ke Jakarta
        timedatectl  → harus "Asia/Jakarta (WIB, +0700)"
 
 f. [ ] Hermes terpasang + model OpenRouter DeepSeek
-       catatan: pakai OpenRouter DeepSeek, BUKAN Focused DeepSeek
-       catatan: Efficient Claude Opus 75 hanya disiapkan (akun + key),
-                belum dipasang sebagai model di langkah 0
+       catatan: pakai OpenRouter DeepSeek, BUKAN Focused-Deepseek / Claude-Proof
+       catatan: Focused-Deepseek (25%) & Claude-Proof (75%) hanya disiapkan
+                (project/workspace + key), belum dipasang sebagai model di langkah 0
 ```
 
 ### Rincian
 
 ```
 [ ] Gmail khusus sudah dibuat + 2FA aktif + kode cadangan disimpan
-[ ] Akun GitHub baru + repo private "Pull Issue Content" sudah ada
-[ ] Akun Groq + API key sudah ada (untuk STT bahasa "id")
-[ ] Akun OpenRouter "tron" + API key sudah ada
-[ ] Sub-akun focused-deepseek sudah dibuat (belum dipasang)
-[ ] Akun Anthropic sudah dibuat + API key dari platform.claude.com
-[ ] Efficient Claude Opus 75 aktif di akun (Fast Mode sudah di-dash-enable)
-[ ] Batas/kredit akun Anthropic dicatat (angka "75" pada nama = kapasitas)
-[ ] Key Anthropic diuji: satu panggilan model berhasil, bukan 401/403
-[ ] Prompt caching Anthropic disiapkan (cache_control + ttl 1h di 3-switch 4.b)
-[ ] Akun Cloudflare sudah dibuat (akun klien, bukan akun bos)
+[ ] Groq: akun Continue with Google + API key sudah ada (STT bahasa "id")
+[ ] OpenRouter: akun Continue with Google + API key sudah ada
+[ ] Cloudflare: akun Continue with Google (akun klien, bukan akun bos)
 [ ] Account ID Cloudflare sudah dicatat
 [ ] Account API Token Cloudflare sudah dibuat + izin A.2.1 dicentang
 [ ] Token Cloudflare sudah diuji (tokens/verify = active, pages/projects bisa dibaca)
+[ ] GitHub: akun Continue with Google + repo private "Pull Issue Content" ada
+[ ] Project di Focused-Deepseek (DeepSeek, fokus kerucut bisnis) sudah dibuat — 25% budget
+[ ] Workspace di Claude-Proof (Claude, dipercepat + diunbloat) sudah dibuat — 75% budget
+[ ] Claude-Proof: Fast Mode aktif di akun (bukan di server)
+[ ] Batas/kredit Claude-Proof dicatat
+[ ] Key Claude-Proof diuji: satu panggilan model berhasil, bukan 401/403
+[ ] Prompt caching Anthropic disiapkan (cache_control + ttl 1h di 3-switch 4.b)
 [ ] Ubuntu Server 24.04 LTS terpasang
 [ ] Username sistem = tslconsulting
 [ ] OpenSSH server dicentang saat instalasi
@@ -420,9 +432,9 @@ Langkah 1  →  1-deep-linubu-terminal.sh     (Linux/Ubuntu, superuser)
               1-deep-win-powershell.ps1      (Windows, admin)
               1-deep-mac-spotlightterminal.sh (Mac, sudo)
 
-Langkah 2  →  2-allin-linubu.sh              (Linux/Ubuntu; jalankan 2a–2e)
+Langkah 2  →  2-allin-linubu.sh              (Linux/Ubuntu; jalankan 2a–2e lalu 2f = gateway Telegram)
               Windows/macOS: belum ada jalur otomatis — lihat README
 
-Langkah 3  →  3-switch-focused-deepseek.md
-Langkah 4  →  4-mandatory-offer.md
+Langkah 3  →  3-switch-focused-deepseek.md   (AFTER TELEGRAM ONLY!! gateway Telegram harus sudah configured)
+Langkah 4  →  4-mandatory-offer.md           (opsional)
 ```
