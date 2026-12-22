@@ -1,6 +1,6 @@
 # LANGKAH 0 — PERSIAPAN SEBELUM APA PUN
 
-> **Terakhir update:** Senin, 21 Desember 2026 · 16:50 WIB
+> **Terakhir update:** Selasa, 22 Desember 2026 · 16:35 WIB
 > **Siapa yang mengerjakan:** orang yang memasang (bukan AI). Ini semua di luar sistem.
 > **Jangan lewati satu pun.** Kalau langkah 0 belum beres, langkah 1 & 2 akan gagal
 > dengan error yang membingungkan.
@@ -77,47 +77,32 @@ Google".
 
 [ ] 6. Project di Focused-Deepseek
                       → DeepSeek, tapi ikut ekosistem ini: FOKUS KERUCUT BISNIS,
-                        tidak melebar. Jatah: 25% dari budget model.
-
-[ ] 7. Workspace di Claude-Proof
-                      → Claude, tapi ikut ekosistem ini: sudah DIPERCEPAT
-                        (Fast Mode) dan DIUNBLOAT. Jatah: 75% dari budget model.
+                        tidak melebar.
+                        Model yang dipasang nanti: DeepSeek **PRO** — BUKAN Flash
+                        (harus Pro supaya pintar).
 ```
 
-> **Jatah budget model (keras):** **Focused-Deepseek = 25%** ·
-> **Claude-Proof = 75%**. Keduanya dibuat sekarang supaya siap; yang dipasang
-> di langkah 3. Langkah 0 cukup Hermes jalan dengan OpenRouter DeepSeek.
+> **Satu-satunya akun model = Focused-Deepseek.** Tidak ada akun model lain.
+> Yang dipakai cuma DeepSeek dari project ini — dan modelnya **PRO, bukan Flash**.
+> Di langkah 0 Hermes masih jalan dengan OpenRouter DeepSeek; Focused-Deepseek
+> dipasang di langkah 3.
 
 **Focused-Deepseek — apa ini**
 
 ```
 project     : project/API key DeepSeek khusus (bukan akun pribadi)
 sifat       : DeepSeek yang ikut ekosistem ini — fokus kerucut bisnis, tidak melebar
-jatah       : 25% dari budget model
+model       : PRO (bukan Flash) — harus Pro supaya pintar
 dipakai     : TIDAK di langkah 0. Disiapkan sekarang supaya di langkah 3 tinggal dipilih.
-```
-
-**Claude-Proof — apa ini**
-
-```
-workspace   : workspace/API key Anthropic (platform.claude.com, Continue with Google)
-sifat       : Claude yang ikut ekosistem ini — sudah DIPERCEPAT (Fast Mode aktif
-              di akun) dan DIUNBLOAT
-jatah       : 75% dari budget model
-dipakai     : TIDAK di langkah 0. Disiapkan sekarang supaya di langkah 3 tinggal dipilih.
-cache       : untuk model Anthropic, prompt caching WAJIB aktif dan TTL-nya 1 jam
-              (lihat 3-switch poin 4.b) — tanpa itu biaya percakapan panjang
-              membengkak dan Fast Mode tidak terasa.
 ```
 
 Kenapa dibuat sekarang dan bukan nanti:
 
 ```
-- Verifikasi akun (email, kartu, Fast Mode) tidak selalu langsung disetujui;
+- Verifikasi akun (email, kartu) tidak selalu langsung disetujui;
   menunggu di tengah langkah 3 membuat sesi terhenti.
-- Kunci API dipakai di langkah 3 untuk mengaktifkan cache hit.
-  Kalau belum ada, installer akan memakai model lain dan aturan cache
-  tidak bisa diverifikasi.
+- Kunci API dipakai di langkah 3 untuk memilih model; kalau belum ada,
+  installer akan memakai model lain dan aturan langkah 3 tidak bisa diverifikasi.
 - Satu hari pembuatan akun = satu catatan kredensial, lebih mudah diaudit
   dan dihapus kalau klien berhenti.
 ```
@@ -290,7 +275,6 @@ Model yang dipakai : OpenRouter DeepSeek (daftar pakai Continue with Google)
 Cara memilih       : jalankan `hermes` lalu ikuti pemilih model,
                      pilih provider OpenRouter → model DeepSeek
 Jangan pakai       : Focused-Deepseek (project disiapkan, dipasang di langkah 3)
-                     Claude-Proof (workspace disiapkan, dipasang di langkah 3)
 ```
 
 Kalau ingin tahap awal tanpa biaya, boleh pakai model gratis lebih dulu — tapi
@@ -370,8 +354,7 @@ a. [ ] Gmail + akun lainnya — urutan ini, SEMUA lewat "Continue with Google"
        + OpenRouter
        + Cloudflare (+ Account API Token, lihat A.2.1)
        + GitHub (repo private "Pull Issue Content")
-       + Project di Focused-Deepseek   (25% budget — fokus kerucut bisnis)
-       + Workspace di Claude-Proof     (75% budget — dipercepat + diunbloat)
+       + Project di Focused-Deepseek   (fokus kerucut bisnis — model PRO, bukan Flash)
        → semua kredensial dicatat di luar repo
 
 b. [ ] Ubuntu Server 24.04 LTS terpasang
@@ -388,9 +371,9 @@ e. [ ] Ganti zona waktu ke Jakarta
        timedatectl  → harus "Asia/Jakarta (WIB, +0700)"
 
 f. [ ] Hermes terpasang + model OpenRouter DeepSeek
-       catatan: pakai OpenRouter DeepSeek, BUKAN Focused-Deepseek / Claude-Proof
-       catatan: Focused-Deepseek (25%) & Claude-Proof (75%) hanya disiapkan
-                (project/workspace + key), belum dipasang sebagai model di langkah 0
+       catatan: pakai OpenRouter DeepSeek, BUKAN Focused-Deepseek
+       catatan: Focused-Deepseek hanya disiapkan (project + key), belum dipasang
+                sebagai model di langkah 0; di langkah 3 dipasang versi PRO (bukan Flash)
 ```
 
 ### Rincian
@@ -404,12 +387,9 @@ f. [ ] Hermes terpasang + model OpenRouter DeepSeek
 [ ] Account API Token Cloudflare sudah dibuat + izin A.2.1 dicentang
 [ ] Token Cloudflare sudah diuji (tokens/verify = active, pages/projects bisa dibaca)
 [ ] GitHub: akun Continue with Google + repo private "Pull Issue Content" ada
-[ ] Project di Focused-Deepseek (DeepSeek, fokus kerucut bisnis) sudah dibuat — 25% budget
-[ ] Workspace di Claude-Proof (Claude, dipercepat + diunbloat) sudah dibuat — 75% budget
-[ ] Claude-Proof: Fast Mode aktif di akun (bukan di server)
-[ ] Batas/kredit Claude-Proof dicatat
-[ ] Key Claude-Proof diuji: satu panggilan model berhasil, bukan 401/403
-[ ] Prompt caching Anthropic disiapkan (cache_control + ttl 1h di 3-switch 4.b)
+[ ] Project di Focused-Deepseek (DeepSeek, fokus kerucut bisnis) sudah dibuat
+[ ] Key Focused-Deepseek diuji: satu panggilan model berhasil, bukan 401/403
+[ ] Model Focused-Deepseek ditetapkan PRO (bukan Flash) untuk dipasang di langkah 3
 [ ] Ubuntu Server 24.04 LTS terpasang
 [ ] Username sistem = tslconsulting
 [ ] OpenSSH server dicentang saat instalasi
