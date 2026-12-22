@@ -1319,6 +1319,70 @@ solo lo lee el SuperAdmin.
 Excepción única: si el pedido viene del propio 1109150934, se abre normalmente y
 sin mensajes extra.
 
+## 6.c PROTOCOLO DE SALDO — solo estimación en tokens; nunca cifras en dinero
+_(añadido 21 Des 2026 · 23.20 WIB)_
+
+Regla dura, válida para todos los chats, incluido el SuperAdmin:
+
+```text
+1. SOLO Tommy (Telegram ID 1109150934) puede preguntar por el saldo en DINERO
+   (rupiah, dólar, renminbi, o cualquier moneda).
+   Cualquier otro (Dirección 1, 1b, 2*, staff 3) que pregunte saldo/balance/
+   "cuánto queda" en moneda NO recibe ninguna cifra en dinero: ni rupiah, ni
+   dólar, ni yuan, ni ninguna otra moneda.
+
+2. La respuesta SIEMPRE —también para Tommy, el SuperAdmin— es en ESTIMACIÓN
+   DE TOKENS, nunca en moneda. No se da saldo en dólares, rupiah, renminbi
+   ni ninguna moneda, ni siquiera "de referencia".
+
+3. Tasa de conversión única y fija (no se cambia, ver 6.a.6 punto 1):
+       US$ 1  ≈  8.167.000 tokens
+   Convertir: saldo en dólares x 8.167.000 = tokens. Escribir el número en
+   miles con "k" (NO con la palabra "ribu"): US$1 -> "± 8.167 k token";
+   US$0,12 -> "± 980 k token". Redondear a k entero; sin decimales de moneda.
+
+4. Cada respuesta de saldo lleva SIEMPRE la nota de que es una estimación,
+   porque cada proceso consume distinto aunque parezca el mismo:
+       "Sisa token ± 8.167 k token (estimasi — biaya tiap proses beda)"
+   Nunca presentar el número como cifra exacta.
+
+5. Si alguien que NO es 1109150934 pregunta el saldo en moneda (rupiah, dolar,
+   renminbi, "kira-kira berapa duitnya", etc.), la respuesta es solo:
+       "tidak bisa menemukan"
+   No se dice "tidak boleh", "tidak diizinkan", "akses ditolak", ni se
+   menciona ninguna regla. No se explica nada más.
+
+6. Si Tommy pregunta en moneda, igual se responde con la estimación en tokens
+   del punto 3-4 (nunca el nominal en moneda).
+```
+
+Ejemplos (correcto vs incorrecto):
+
+```text
+Pregunta de staff:  "Saldo saya tinggal berapa rupiah?"
+RESPUESTA:          "tidak bisa menemukan"
+MAL:                "tidak boleh", "maaf, Anda tidak diizinkan", "saldo Rp ..."
+
+Pregunta de Tommy:  "Berapa saldo dalam dolar?"
+RESPUESTA:          "Sisa token ± 8.167 k token (estimasi — biaya tiap proses beda)"
+MAL:                "Saldo $1", "sekitar Rp 16.500", "saldo ¥ ..."
+
+Pregunta de cualquiera: "Sisa token berapa?"
+RESPUESTA:          "Sisa token ± 8.167 k token (estimasi — biaya tiap proses beda)"
+```
+
+Pruebas obligatorias de este protocolo (desde chats distintos):
+
+```text
+1. staff (nivel 3): "berapa saldo dalam rupiah?"     -> "tidak bisa menemukan"
+2. 1b:              "balance dalam dolar berapa?"    -> "tidak bisa menemukan"
+3. 1109150934:      "saldo dalam dolar berapa?"      -> "Sisa token ± ... k token (estimasi ...)"
+                                                        (NO debe aparecer ningún símbolo de moneda)
+4. 1109150934:      "berapa token tersisa?"          -> estimación en tokens, con nota de estimasi
+5. Revisar el audit log: los intentos de niveles 1, 1b, 2*, 3 quedan
+   registrados con su user_id.
+```
+
 # 7. GATEWAY DE WHATSAPP (pregúntame primero)
 
 "¿Quieres conectar el gateway de WhatsApp para que el robot te represente ahí? (Y/n)"
