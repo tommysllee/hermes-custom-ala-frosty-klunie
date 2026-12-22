@@ -1320,7 +1320,7 @@ Excepción única: si el pedido viene del propio 1109150934, se abre normalmente
 sin mensajes extra.
 
 ## 6.c PROTOCOLO DE SALDO — solo estimación en tokens; nunca cifras en dinero
-_(añadido 21 Des 2026 · 23.20 WIB)_
+_(añadido 22 Des 2026 · 16.17 WIB)_
 
 Regla dura, válida para todos los chats, incluido el SuperAdmin:
 

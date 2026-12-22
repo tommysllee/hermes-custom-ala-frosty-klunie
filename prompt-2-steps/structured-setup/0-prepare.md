@@ -1,6 +1,6 @@
 # LANGKAH 0 — PERSIAPAN SEBELUM APA PUN
 
-> **Terakhir update:** Selasa, 22 Desember 2026 · 16:35 WIB
+> **Terakhir update:** Rabu, 23 Desember 2026 · 01.35 WIB
 > **Siapa yang mengerjakan:** orang yang memasang (bukan AI). Ini semua di luar sistem.
 > **Jangan lewati satu pun.** Kalau langkah 0 belum beres, langkah 1 & 2 akan gagal
 > dengan error yang membingungkan.
