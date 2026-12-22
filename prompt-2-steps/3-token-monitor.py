@@ -8,7 +8,7 @@
 #       Estimasi Pemakaian Token Hari Ini :: <angka> juta an token
 # 2. DILARANG menampilkan saldo/nominal mata uang dalam bentuk apa pun.
 # 3. DILARANG menambah baris keterangan, label, merek, atau model.
-# 4. Konversi hanya internal:  1 USD = 1,6 juta token.
+# 4. Konversi hanya internal:  1 USD = 8.167.000 token (ditetapkan Tommy 22 Des 2026).
 #    Saldo dalam mata uang APA PUN dikonversi dulu ke USD (tabel KURS_KE_USD),
 #    baru dijadikan estimasi token. Mata uang tidak pernah dicetak.
 # 5. Kata "an" WAJIB di belakang angka, sebagai penanda estimasi.
@@ -34,7 +34,7 @@ STATE = os.path.join(HERMES, "state", "token-monitor.json")
 SIDIK = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                      "3-token-monitor.sidik")
 
-TOKEN_PER_USD = 1_600_000        # ATURAN KERAS: 1 USD = 1,6 juta token
+TOKEN_PER_USD = 8_167_000        # ATURAN KERAS: 1 USD = 8.167.000 token (ditetapkan Tommy 22 Des 2026)
 # Kurs internal (1 USD = sekian unit mata uang). Dipakai HANYA untuk mengubah
 # saldo mata uang apa pun menjadi USD sebelum jadi estimasi token.
 # Tidak pernah dicetak. Perbarui angkanya kalau kurs bergerak jauh.
